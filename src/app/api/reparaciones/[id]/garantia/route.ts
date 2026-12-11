@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { diasGarantia } from "@/lib/reparaciones/garantia";
 import {
   getOrdenReparacionById,
   getGarantiaByOrden,
@@ -217,7 +218,8 @@ export async function POST(
 
       const garantia = await createGarantia(id, {
         tipoGarantia: body.tipoGarantia,
-        diasGarantia: body.diasGarantia || 30,
+        // sin dato: según la pantalla instalada (original/OLED 90, Incell 30)
+        diasGarantia: body.diasGarantia || diasGarantia((await getOrdenReparacionById(id))?.tipoPantalla),
         notas: body.notas,
       });
 

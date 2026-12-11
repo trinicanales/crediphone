@@ -76,4 +76,5 @@ Pendiente de la fase (necesita decisión de Trini):
 ## Avance 2026-12-11
 - [x] POS: el botón dice "Cobrar saldo y entregar" cuando la orden está lista; si no lo está, el pago se registra como anticipo (antes se guardaba el dinero y respondía error: riesgo de cobro doble).
 - [x] Ticket de entrega con total, anticipos, saldo cobrado y garantía (térmico, navegador o WhatsApp), también al entregar sin cobro. El comprobante se muestra desde el layout (antes en Reparaciones se cerraba al pasar la orden a entregado).
-- [ ] Confirmar con Trini la garantía: el ticket y el sistema usan 90 días; la configuración de la tienda dice 30.
+- [x] Garantía confirmada por Trini (ver abajo).
+- [x] **Garantía por pantalla (2026-12-11):** original/OLED 90 días, Incell 30. Se pregunta al entregar (POS y Reparaciones), obligatorio si la orden habla de pantalla; aplica a la garantía registrada, ticket, WhatsApp, PDF y términos. Regla única: `lib/reparaciones/garantia.ts`.

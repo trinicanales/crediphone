@@ -73,7 +73,8 @@ export async function notificarCambioEstado(
           .select("dias_garantia_default")
           .eq("distribuidor_id", orden.distribuidorId)
           .single();
-        diasGarantiaListoEntrega = cfg?.dias_garantia_default ?? 90;
+        // regla fija 90/30 (garantia.ts); el valor de configuración ya no acorta la garantía
+        diasGarantiaListoEntrega = Math.max(cfg?.dias_garantia_default ?? 90, 90);
       } catch {
         diasGarantiaListoEntrega = 90;
       }

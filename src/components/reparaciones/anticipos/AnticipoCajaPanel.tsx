@@ -8,7 +8,8 @@ import { PanelTraspasosPendientes } from "@/components/reparaciones/traspasos/Pa
 import { useAuth } from "@/components/AuthProvider";
 import type { AnticipoReparacion, OrdenReparacionDetallada, TipoPago } from "@/types";
 import { mostrarComprobante } from "@/lib/print/mostrar-comprobante";
-import { GARANTIA_DIAS_ENTREGA } from "@/lib/print/comprobante";
+import { SelectorTipoPantalla } from "@/components/reparaciones/SelectorTipoPantalla";
+import { diasGarantia, etiquetaPantalla, requiereTipoPantalla, sugerirTipoPantalla, type TipoPantalla } from "@/lib/reparaciones/garantia";
 import {
   DollarSign, CheckCircle2, Clock, RotateCcw,
   Banknote, ArrowUpRight, AlertTriangle, Package,
@@ -50,6 +51,9 @@ function ModalCobrarEntregar({
 }) {
   const [metodoPago, setMetodoPago] = useState<TipoPago>("efectivo");
   const [submitting, setSubmitting] = useState(false);
+  const datosPantalla = { problema: orden.problemaReportado, diagnostico: orden.diagnosticoTecnico, piezas: orden.piezasCotizacion };
+  const pideP = requiereTipoPantalla(datosPantalla);
+  const [tipoPantalla, setTipoPantalla] = useState<TipoPantalla | "">(() => orden.tipoPantalla ?? sugerirTipoPantalla(datosPantalla) ?? "");
   const [error, setError] = useState<string | null>(null);
 
   const totalAnticipos = anticipos
@@ -60,13 +64,17 @@ function ModalCobrarEntregar({
   const saldo = Math.max(0, costoTotal - totalAnticipos);
 
   async function handleEntregar() {
+    if (pideP && !tipoPantalla) {
+      setError("Selecciona qué pantalla se instaló.");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
       const res = await fetch(`/api/reparaciones/${orden.id}/entregar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ metodoPago }),
+        body: JSON.stringify({ metodoPago, tipoPantalla: tipoPantalla || undefined }),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || data.message || "Error al procesar entrega");
@@ -79,13 +87,13 @@ function ModalCobrarEntregar({
         clienteNombre: [orden.clienteNombre, orden.clienteApellido].filter(Boolean).join(" ") || "Cliente",
         clienteTelefono: orden.clienteTelefono,
         descripcion: [orden.marcaDispositivo, orden.modeloDispositivo].filter(Boolean).join(" "),
-        servicio: orden.problemaReportado,
+        servicio: [orden.problemaReportado, etiquetaPantalla(tipoPantalla || null)].filter(Boolean).join(" · "),
         monto: Number(data.data?.saldoCobrado ?? saldo),
         total: costoTotal,
         anticipoPagado: totalAnticipos,
         saldoRestante: 0,
         metodoPago,
-        garantiaDias: GARANTIA_DIAS_ENTREGA,
+        garantiaDias: diasGarantia(tipoPantalla || null),
       });
       onSuccess();
       onClose();

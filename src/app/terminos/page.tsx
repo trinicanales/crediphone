@@ -308,7 +308,7 @@ export default async function TerminosPage({
           {/* Tabla comparativa por tipo */}
           <div className="space-y-3 pt-1">
 
-            {/* Incell — sin garantía */}
+            {/* Incell — 30 días */}
             <div
               className="rounded-xl overflow-hidden"
               style={{ border: "1px solid var(--color-danger)" }}
@@ -318,22 +318,21 @@ export default async function TerminosPage({
                 style={{ background: "var(--color-danger-bg)" }}
               >
                 <span className="text-sm font-bold" style={{ color: "var(--color-danger-text)" }}>
-                  ✗ Pantalla Incell (Compatible Básica)
+                  Pantalla Incell (Compatible Básica)
                 </span>
                 <span
                   className="ml-auto text-xs font-bold px-2 py-0.5 rounded-full"
                   style={{ background: "var(--color-danger)", color: "#fff" }}
                 >
-                  SIN GARANTÍA
+                  GARANTÍA 30 DÍAS
                 </span>
               </div>
               <div className="px-4 py-3 space-y-1.5" style={{ background: "var(--color-bg-surface)" }}>
                 <p className="text-xs leading-relaxed" style={{ color: "var(--color-text-secondary)" }}>
                   Las pantallas Incell son refacciones compatibles de gama básica. Por su tecnología
                   de fabricación presentan mayor susceptibilidad a fallas por presión, temperatura y
-                  brillo reducido. Debido a estas características técnicas, <strong>no aplica garantía
-                  sobre la pantalla</strong>. La garantía de mano de obra (instalación) sí aplica por
-                  30 días.
+                  brillo reducido. Debido a estas características técnicas, la garantía de la pantalla
+                  y su instalación es de <strong>30 días</strong>.
                 </p>
                 <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
                   El cliente es notificado de estas condiciones antes de autorizar el servicio.

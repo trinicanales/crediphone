@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getSesionActiva } from "@/lib/db/caja";
 import { createTraspasoAnticipo } from "@/lib/db/traspasos";
 import { ejecutarEfectosEntrega } from "@/lib/reparaciones/entrega";
+import { resolverTipoPantalla } from "@/lib/reparaciones/garantia-server";
 import type { TipoPago, DesglosePagoMixto, UserRole } from "@/types";
 
 /**
@@ -163,6 +164,14 @@ export async function POST(request: Request) {
         success: false,
         error: `No se puede entregar: la orden está en estado "${orden.estado}". Registra el pago como anticipo.`,
       }, { status: 400 });
+    }
+
+    // Si este cobro entrega el equipo, falta saber la pantalla (garantía) ANTES de tocar dinero
+    if (tipo === "saldo_final" && nuevoSaldo <= 0) {
+      const pantalla = await resolverTipoPantalla(ordenId, body.tipoPantalla);
+      if (pantalla.error) {
+        return NextResponse.json({ success: false, error: pantalla.error }, { status: 400 });
+      }
     }
 
     // Crear anticipo

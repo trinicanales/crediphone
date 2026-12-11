@@ -577,6 +577,8 @@ export interface OrdenReparacion {
 
   // Sistema de garantías
   esGarantia: boolean;
+  /** Pantalla instalada: define los días de garantía */
+  tipoPantalla?: "original_oled" | "incell" | "sin_cambio" | null;
   ordenOriginalId?: string;
   motivoGarantia?: TipoGarantia;
 

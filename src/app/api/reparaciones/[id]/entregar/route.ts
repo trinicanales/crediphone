@@ -17,6 +17,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { aplicarAnticiposOrden } from "@/lib/db/reparaciones";
 import { getSesionActiva } from "@/lib/db/caja";
 import { ejecutarEfectosEntrega } from "@/lib/reparaciones/entrega";
+import { resolverTipoPantalla } from "@/lib/reparaciones/garantia-server";
 import type { TipoPago } from "@/types";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,6 +100,12 @@ export async function POST(
         success: false,
         error: "Abre tu caja para cobrar el saldo final. Sin caja abierta el dinero no queda registrado.",
       }, { status: 409 });
+    }
+
+    // Garantía: saber qué pantalla se instaló antes de entregar
+    const pantalla = await resolverTipoPantalla(id, body.tipoPantalla);
+    if (pantalla.error) {
+      return NextResponse.json({ success: false, error: pantalla.error }, { status: 400 });
     }
 
     // 5. Cambiar estado primero (si falla, no se aplica nada)

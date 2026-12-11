@@ -4,6 +4,7 @@
  */
 
 import { OrdenReparacion, OrdenReparacionDetallada } from "@/types";
+import { diasGarantia as diasGarantiaPantalla, requiereTipoPantalla, sugerirTipoPantalla } from "@/lib/reparaciones/garantia";
 
 /**
  * Genera mensaje de WhatsApp para enviar presupuesto al cliente
@@ -272,7 +273,14 @@ export function generarMensajeListoEntrega(
     partesLineas.push(`   ${orden.diagnosticoTecnico}`);
   }
 
-  const garantiaDias = diasGarantia ?? 90;
+  // La pantalla se confirma al entregar; mientras tanto se avisa según lo que diga la orden
+  const datos = { problema: orden.problemaReportado, diagnostico: orden.diagnosticoTecnico, piezas: orden.piezasCotizacion };
+  const tipo = orden.tipoPantalla ?? sugerirTipoPantalla(datos);
+  const textoGarantia = tipo
+    ? `${diasGarantiaPantalla(tipo)} días`
+    : requiereTipoPantalla(datos)
+      ? "90 días (30 días si la pantalla es Incell)"
+      : `${diasGarantia ?? 90} días`;
 
   return [
     `📦 *¡Tu equipo está listo! — CREDIPHONE*`,
@@ -290,7 +298,7 @@ export function generarMensajeListoEntrega(
         : `✅ *Servicio totalmente pagado.* ¡Gracias!`
     ) : null,
     total > 0 ? `` : null,
-    `🛡️ *Garantía:* ${garantiaDias} días sobre la reparación realizada.`,
+    `🛡️ *Garantía:* ${textoGarantia} sobre la reparación realizada.`,
     ``,
     `🏪 *Horario de atención:*`,
     `Lunes a Sábado · 9:00 AM – 7:00 PM`,

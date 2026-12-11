@@ -7,7 +7,8 @@ import {
 import type { OrdenReparacionDetallada, TipoPago } from "@/types";
 import { OrdenDrawer } from "@/components/reparaciones/drawer/OrdenDrawer";
 import { mostrarComprobante } from "@/lib/print/mostrar-comprobante";
-import { GARANTIA_DIAS_ENTREGA } from "@/lib/print/comprobante";
+import { SelectorTipoPantalla } from "@/components/reparaciones/SelectorTipoPantalla";
+import { diasGarantia, etiquetaPantalla, requiereTipoPantalla, sugerirTipoPantalla, type TipoPantalla } from "@/lib/reparaciones/garantia";
 
 interface OrdenListaCobro {
   ordenId: string;
@@ -536,6 +537,13 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
   const ESTADOS_ENTREGABLES_POS = ["listo_entrega", "completado", "aprobado", "en_reparacion"];
   const saldoPendiente = orden ? ((orden.presupuestoTotal ?? orden.costoTotal) - totalAnticipos) : 0;
   const hayDeuda = saldoPendiente > 0;
+  // Pantalla instalada (garantía): se guarda por orden para que no se arrastre a la siguiente
+  const [pantallaElegida, setPantallaElegida] = useState<{ id: string; tipo: TipoPantalla | "" }>({ id: "", tipo: "" });
+  const datosPantalla = { problema: orden?.problemaReportado, diagnostico: orden?.diagnosticoTecnico, piezas: orden?.piezasCotizacion };
+  const pidePantalla = !!orden && requiereTipoPantalla(datosPantalla);
+  const tipoPantalla: TipoPantalla | "" =
+    orden && pantallaElegida.id === orden.id ? pantallaElegida.tipo : (orden?.tipoPantalla ?? sugerirTipoPantalla(datosPantalla) ?? "");
+  const faltaPantalla = pidePantalla && !tipoPantalla;
   const seEntregaAlCobrar = !!orden && ESTADOS_ENTREGABLES_POS.includes(orden.estado);
 
   const handleRegistrarAnticipo = async (monto: number, metodoPago: TipoPago) => {
@@ -599,6 +607,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
         body: JSON.stringify({
           ordenId: orden.id,
           tipo: seEntregaAlCobrar ? "saldo_final" : "anticipo",
+          tipoPantalla: tipoPantalla || undefined,
           monto: saldoPendiente,
           metodoPago,
         }),
@@ -624,7 +633,11 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
         saldoRestante: 0,
         metodoPago,
         ...(seEntregaAlCobrar
-          ? { anticipoPagado: totalAnticipos, servicio: orden.problemaReportado, garantiaDias: GARANTIA_DIAS_ENTREGA }
+          ? {
+              anticipoPagado: totalAnticipos,
+              servicio: [orden.problemaReportado, etiquetaPantalla(tipoPantalla || null)].filter(Boolean).join(" · "),
+              garantiaDias: diasGarantia(tipoPantalla || null),
+            }
           : {}),
       });
 
@@ -662,7 +675,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
       const res = await fetch(`/api/reparaciones/${orden.id}/entregar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ metodoPago: "anticipo" }),
+        body: JSON.stringify({ metodoPago: "anticipo", tipoPantalla: tipoPantalla || undefined }),
       });
       const data = await res.json();
       if (!data.success) {
@@ -677,13 +690,13 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
         clienteNombre: [orden.clienteNombre, orden.clienteApellido].filter(Boolean).join(" ") || "Cliente",
         clienteTelefono: orden.clienteTelefono,
         descripcion: [orden.marcaDispositivo, orden.modeloDispositivo].filter(Boolean).join(" "),
-        servicio: orden.problemaReportado,
+        servicio: [orden.problemaReportado, etiquetaPantalla(tipoPantalla || null)].filter(Boolean).join(" · "),
         monto: 0,
         total: orden.presupuestoTotal ?? orden.costoTotal ?? 0,
         anticipoPagado: totalAnticipos,
         saldoRestante: 0,
         metodoPago: "efectivo",
-        garantiaDias: GARANTIA_DIAS_ENTREGA,
+        garantiaDias: diasGarantia(tipoPantalla || null),
       });
       setMensajeExito("✅ Equipo entregado exitosamente.");
       setOrden(null);
@@ -908,6 +921,13 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
             {/* "Registrar anticipo" siempre visible en órdenes activas (costo_total puede ser 0 en diagnóstico) */}
             {orden.estado !== "entregado" && orden.estado !== "cancelado" ? (
               <div className="flex flex-col gap-2">
+                {ESTADOS_ENTREGABLES_POS.includes(orden.estado) && (
+                  <SelectorTipoPantalla
+                    valor={tipoPantalla}
+                    onChange={(tipo) => setPantallaElegida({ id: orden.id, tipo })}
+                    obligatorio={pidePantalla}
+                  />
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => setShowModalAnticipo(true)}
@@ -924,7 +944,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
                   {hayDeuda ? (
                     <button
                       onClick={() => setShowModalCobroSaldo(true)}
-                      disabled={procesandoCobroSaldo || procesandoAnticipo || procesandoCancelacion || procesandoEntrega}
+                      disabled={(seEntregaAlCobrar && faltaPantalla) || procesandoCobroSaldo || procesandoAnticipo || procesandoCancelacion || procesandoEntrega}
                       className="py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
                       style={{
                         background: "var(--color-accent)",
@@ -936,7 +956,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
                   ) : ESTADOS_ENTREGABLES_POS.includes(orden.estado) ? (
                     <button
                       onClick={handleEntregarSinCobro}
-                      disabled={procesandoEntrega || procesandoAnticipo || procesandoCobroSaldo || procesandoCancelacion}
+                      disabled={faltaPantalla || procesandoEntrega || procesandoAnticipo || procesandoCobroSaldo || procesandoCancelacion}
                       className="py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
                       style={{
                         background: "var(--color-success)",

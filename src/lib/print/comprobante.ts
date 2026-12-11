@@ -34,8 +34,6 @@ export interface DatosComprobante {
   garantiaDias?: number;
 }
 
-/** Días de garantía que registra el sistema al entregar (lib/reparaciones/entrega.ts). */
-export const GARANTIA_DIAS_ENTREGA = 90;
 
 const MX = (n: number) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 }).format(n);

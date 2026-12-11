@@ -1,5 +1,6 @@
 "use client";
 
+import { diasGarantia } from "@/lib/reparaciones/garantia";
 import { EstadoBadge, PrioridadBadge } from "@/components/reparaciones/EstadoBadge";
 import { Button } from "@/components/ui/Button";
 import type { OrdenReparacionDetallada } from "@/types";
@@ -118,7 +119,7 @@ export function OrdenDetailHeader({ orden, onEdit, onCancelar }: OrdenDetailHead
       costoPartes: orden.costoPartes || 0,
       costoTotal: orden.costoTotal || 0,
       tecnicoNombre: orden.tecnicoNombre,
-      diasGarantia: 30,
+      diasGarantia: diasGarantia(orden.tipoPantalla),
     });
     abrirReporte(html, `Entrega ${orden.folio}`);
   };

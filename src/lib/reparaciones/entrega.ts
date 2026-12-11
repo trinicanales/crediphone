@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { guardarVersionPDF } from "@/lib/pdf/versiones-pdf";
 import { createGarantia, getGarantiaByOrden } from "@/lib/db/reparaciones";
-import { GARANTIA_DIAS_ENTREGA } from "@/lib/print/comprobante";
+import { diasGarantia, type TipoPantalla } from "@/lib/reparaciones/garantia";
 
 export interface EfectosEntregaParams {
   ordenId: string;
@@ -179,13 +179,19 @@ export async function ejecutarEfectosEntrega(
     userId
   ).catch(() => {});
 
-  // 6. Garantía automática — 90 días naturales sobre mano de obra (LFPC Art. 76 bis),
-  // el mismo plazo que ya se le promete al cliente en los términos del PDF de resguardo.
+  // 6. Garantía automática — 90 días; 30 si la pantalla es Incell (lib/reparaciones/garantia.ts).
   // Idempotente: si la orden ya tiene garantía (p.ej. reintento de entrega) no duplica.
   try {
     const garantiaExistente = await getGarantiaByOrden(ordenId);
     if (!garantiaExistente) {
-      await createGarantia(ordenId, { tipoGarantia: "garantia_pieza", diasGarantia: GARANTIA_DIAS_ENTREGA });
+      // Los días dependen de la pantalla instalada (se pregunta al entregar)
+      const { data: fila } = await supabase.from("ordenes_reparacion").select("tipo_pantalla").eq("id", ordenId).single();
+      const tipoPantalla = (fila?.tipo_pantalla ?? null) as TipoPantalla | null;
+      await createGarantia(ordenId, {
+        tipoGarantia: "garantia_pieza",
+        diasGarantia: diasGarantia(tipoPantalla),
+        notas: tipoPantalla === "incell" ? "Pantalla Incell (30 días)" : undefined,
+      });
     }
   } catch (e) {
     console.error(`[entrega] Error al crear garantía automática para ${folio}:`, e);
