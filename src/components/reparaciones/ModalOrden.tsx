@@ -18,6 +18,7 @@ import {
   Wrench,
   ChevronDown,
   Search,
+  Pencil,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -25,6 +26,8 @@ import { SistemaFotosOrden } from "./fotos/SistemaFotosOrden";
 import { IconosFuncionamiento } from "./condiciones/IconosFuncionamiento";
 import { IconosEstadoFisico } from "./condiciones/IconosEstadoFisico";
 import { ComponentePresupuesto } from "./presupuesto/ComponentePresupuesto";
+import { EditarClienteInline, type ClienteEditable } from "@/components/clientes/EditarClienteInline";
+import { coincide } from "@/lib/buscar";
 import { CapturaPatron } from "./patron/CapturaPatron";
 import { FormularioCuentas } from "./cuentas/FormularioCuentas";
 import { SelectorTipoFirma } from "./firma/SelectorTipoFirma";
@@ -173,6 +176,7 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
   const [clienteNombreCompleto, setClienteNombreCompleto] = useState<string>("");
   // Búsqueda de cliente (combobox): texto escrito por el usuario y visibilidad del dropdown
   const [busquedaCliente, setBusquedaCliente] = useState<string>("");
+  const [mostrarEditarCliente, setMostrarEditarCliente] = useState(false);
   const [clienteDropdownAbierto, setClienteDropdownAbierto] = useState(false);
   // Flag para saber si el usuario ya escribió manualmente en "Problema Reportado"
   const [problemaEditadoManualmente, setProblemaEditadoManualmente] = useState(false);
@@ -915,12 +919,7 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
                             style={{ position: "absolute", top: "calc(100% + 0.25rem)", left: 0, right: 0, zIndex: 50, maxHeight: "220px", overflowY: "auto", borderRadius: "0.5rem", border: "2px solid var(--color-border)", background: "var(--color-bg-surface)", boxShadow: "var(--shadow-lg)" }}
                           >
                             {clientes
-                              .filter((c) => {
-                                const q = busquedaCliente.trim().toLowerCase();
-                                if (!q) return true;
-                                const nombreCompleto = `${c.nombre} ${c.apellido ?? ""}`.toLowerCase();
-                                return nombreCompleto.includes(q) || (c.telefono ?? "").includes(q);
-                              })
+                              .filter((c) => coincide(busquedaCliente, [c.nombre, c.apellido], [c.telefono, ...((c as unknown as ClienteEditable).telefonos_adicionales ?? []).map((t) => t.telefono)]))
                               .sort((a, b) => `${a.nombre} ${a.apellido ?? ""}`.localeCompare(`${b.nombre} ${b.apellido ?? ""}`))
                               .slice(0, 50)
                               .map((cliente) => (
@@ -940,12 +939,7 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
                                   <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", fontFamily: "var(--font-data)" }}>{cliente.telefono}</div>
                                 </div>
                               ))}
-                            {clientes.filter((c) => {
-                              const q = busquedaCliente.trim().toLowerCase();
-                              if (!q) return true;
-                              const nombreCompleto = `${c.nombre} ${c.apellido ?? ""}`.toLowerCase();
-                              return nombreCompleto.includes(q) || (c.telefono ?? "").includes(q);
-                            }).length === 0 && (
+                            {clientes.filter((c) => coincide(busquedaCliente, [c.nombre, c.apellido], [c.telefono, ...((c as unknown as ClienteEditable).telefonos_adicionales ?? []).map((t) => t.telefono)])).length === 0 && (
                               <div style={{ padding: "0.75rem", fontSize: "0.875rem", color: "var(--color-text-muted)", textAlign: "center" }}>
                                 Sin resultados — usa &quot;Nuevo&quot; para crear el cliente
                               </div>
@@ -964,6 +958,18 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
                         <UserPlus className="h-5 w-5" />
                         Nuevo
                       </motion.button>
+                      {formData.clienteId && (
+                        <motion.button
+                          type="button"
+                          whileHover={{ scale: 1.05 }}
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => setMostrarEditarCliente((v) => !v)}
+                          style={{ display: "flex", alignItems: "center", gap: "0.375rem", borderRadius: "0.5rem", border: "2px solid var(--color-accent)", color: "var(--color-accent)", background: "var(--color-bg-surface)", padding: "0 0.75rem", fontWeight: 600, fontSize: "0.875rem", whiteSpace: "nowrap" }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                          Editar cliente
+                        </motion.button>
+                      )}
                     </div>
                   ) : (
                     <AnimatePresence>
@@ -1067,6 +1073,23 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
                     </AnimatePresence>
                   )}
                 </div>
+
+                {mostrarEditarCliente && formData.clienteId && (() => {
+                  const actual = clientes.find((c) => c.id === formData.clienteId);
+                  if (!actual) return null;
+                  return (
+                    <EditarClienteInline
+                      key={actual.id}
+                      cliente={actual as unknown as ClienteEditable}
+                      onCancelar={() => setMostrarEditarCliente(false)}
+                      onGuardado={(act) => {
+                        setClientes((prev) => prev.map((c) => (c.id === act.id ? ({ ...c, ...act } as typeof c) : c)));
+                        setClienteNombreCompleto(`${act.nombre} ${act.apellido ?? ""}`.trim());
+                        setMostrarEditarCliente(false);
+                      }}
+                    />
+                  );
+                })()}
 
                 {/* Dispositivo */}
                 <div className="grid grid-cols-2 gap-4">

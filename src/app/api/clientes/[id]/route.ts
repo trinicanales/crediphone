@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClienteById, updateCliente, deleteCliente } from "@/lib/db/clientes";
+import { getClienteById, updateCliente, deleteCliente, setTelefonosAdicionales } from "@/lib/db/clientes";
 import { getAuthContext } from "@/lib/auth/server";
 
 export async function GET(
@@ -54,16 +54,37 @@ export async function PUT(
     }
 
     const body = await request.json();
+    const { telefonosAdicionales, ...resto } = body ?? {};
+    // Nunca se acepta cambiar la tienda, el id ni las fechas desde el navegador
+    for (const k of ["id", "distribuidor_id", "distribuidorId", "created_at", "createdAt", "updated_at", "updatedAt", "telefonos_adicionales"]) {
+      delete (resto as Record<string, unknown>)[k];
+    }
+    for (const k of ["nombre", "apellido"] as const) {
+      if (typeof (resto as Record<string, unknown>)[k] === "string") {
+        (resto as Record<string, string>)[k] = ((resto as Record<string, string>)[k]).replace(/\s+/g, " ").trim();
+      }
+    }
 
     const clienteActualizado = await updateCliente(
       id,
-      body,
+      resto,
       isSuperAdmin ? undefined : (distribuidorId ?? undefined)
     );
 
+    // Varios teléfonos por cliente
+    if (Array.isArray(telefonosAdicionales)) {
+      await setTelefonosAdicionales(
+        id,
+        (clienteActualizado as { distribuidor_id?: string }).distribuidor_id ?? null,
+        clienteActualizado.telefono,
+        telefonosAdicionales
+      );
+    }
+    const completo = await getClienteById(id, isSuperAdmin ? undefined : (distribuidorId ?? undefined));
+
     return NextResponse.json({
       success: true,
-      data: clienteActualizado,
+      data: completo ?? clienteActualizado,
     });
   } catch (error) {
     console.error("Error al actualizar cliente:", error);

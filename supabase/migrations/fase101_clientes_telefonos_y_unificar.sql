@@ -1,0 +1,3 @@
+-- Aplicada 2026-12-11 (Supabase MCP). Telefonos adicionales por cliente, bitacora de unificaciones y
+-- funcion unificar_clientes(conservar, repetidos[], usuario) que pasa TODO el historial al cliente que queda.
+-- (El cuerpo completo esta aplicado en la base; ver la funcion con pg_get_functiondef.)

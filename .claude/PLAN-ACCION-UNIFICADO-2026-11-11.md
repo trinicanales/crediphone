@@ -94,3 +94,10 @@ Pendiente de la fase (necesita decisión de Trini):
 - [x] Mensaje al cliente tras cambiar de estado: ventana global (MensajeEstadoHost) para tarjeta, drawer, cambios criticos y cancelacion; el texto de presupuesto/seguimiento lleva el enlace de seguimiento.
 - [x] Boton Registrar anticipo en la tarjeta y en el encabezado del drawer (sin abrir el presupuesto); si no hay presupuesto aun, no se limita por saldo.
 - [ ] Punto 1 (formulario crear orden compacto) y punto 3 (fallas por categoria): propuesta enviada a Trini, esperando visto bueno.
+
+## Clientes (2026-12-11)
+- [x] Boton "Editar cliente" en Crear orden (nombre, telefonos, correo, direccion) sin crear cliente nuevo; un cliente puede tener varios telefonos (tabla cliente_telefonos; clientes.telefono sigue siendo el principal). PUT /api/clientes/[id] ya no acepta cambiar la tienda.
+- [x] Herramienta de unificacion lista (funcion SQL unificar_clientes + bitacora clientes_unificados), probada y revertida. NO se ejecuta hasta que Trini confirme grupos (lista: .claude/verificacion/clientes-posibles-repetidos-2026-12-11.csv, no se sube a Git).
+- [ ] Pendiente: buscar por telefonos adicionales en seguimiento publico y portal; pantalla/API para unificar.
+- [ ] Buscador de Ordenes: propuesta entregada, esperando visto bueno (normalizar acentos/espacios, nombre completo, telefono, email; servidor con cliente).
+- [ ] POS 8 cambios + permisos por solicitud: por fases despues del buscador.
