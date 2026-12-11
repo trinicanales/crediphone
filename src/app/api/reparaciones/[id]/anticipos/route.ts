@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { validarNuevoAnticipo } from "@/lib/reparaciones/anticipos-validacion";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   addAnticipoReparacion,
@@ -96,64 +97,15 @@ export async function POST(
 
     const supabase = createAdminClient();
 
-    // No se aceptan anticipos en órdenes canceladas o ya entregadas, ni que lo pagado pase del precio.
-    {
-      const { data: ordenAnt } = await supabase
-        .from("ordenes_reparacion")
-        .select("estado, precio_total, costo_total")
-        .eq("id", id)
-        .maybeSingle();
-      if (!ordenAnt) {
-        return NextResponse.json({ success: false, error: "Orden no encontrada" }, { status: 404 });
-      }
-      if (ordenAnt.estado === "cancelado" || ordenAnt.estado === "entregado") {
-        return NextResponse.json(
-          { success: false, error: `No se pueden registrar anticipos en una orden ${ordenAnt.estado === "cancelado" ? "cancelada" : "ya entregada"}.` },
-          { status: 409 }
-        );
-      }
-      // Mismo precio que usa la entrega: precio_total y, si no hay, costo_total. Sin precio aún no se limita.
-      const precioOrden = Number(ordenAnt.precio_total) || Number(ordenAnt.costo_total) || 0;
-      if (precioOrden > 0) {
-        const { data: vigentes } = await supabase
-          .from("anticipos_reparacion")
-          .select("monto")
-          .eq("orden_id", id)
-          .neq("estado", "devuelto");
-        const pagado = (vigentes ?? []).reduce((s: number, a: { monto: unknown }) => s + Number(a.monto || 0), 0);
-        const restante = Math.round((precioOrden - pagado) * 100) / 100;
-        if (Number(body.monto) > restante + 0.005) {
-          const mxn = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
-          return NextResponse.json(
-            {
-              success: false,
-              error: restante > 0
-                ? `El anticipo (${mxn(Number(body.monto))}) pasa del saldo de la orden. Precio ${mxn(precioOrden)}, ya pagado ${mxn(pagado)}; máximo ${mxn(restante)}.`
-                : `La orden ya está pagada completa (${mxn(pagado)} de ${mxn(precioOrden)}); no se pueden agregar más anticipos.`,
-            },
-            { status: 409 }
-          );
-        }
-      }
-    }
-
-    // Anti doble registro (doble clic / reintento): mismo monto y mismo tipo de pago
-    // en la misma orden durante los últimos 2 minutos → se rechaza el segundo.
-    const { data: repetido } = await supabase
-      .from("anticipos_reparacion")
-      .select("id")
-      .eq("orden_id", id)
-      .eq("monto", Number(body.monto))
-      .eq("tipo_pago", body.tipoPago)
-      .neq("estado", "devuelto")
-      .gte("created_at", new Date(Date.now() - 120_000).toISOString())
-      .limit(1)
-      .maybeSingle();
-    if (repetido) {
-      return NextResponse.json(
-        { success: false, error: "Este anticipo ya se acaba de registrar (mismo monto y forma de pago). Revisa la lista de anticipos antes de volver a registrarlo." },
-        { status: 409 }
-      );
+    // Reglas compartidas con el cobro del POS: estado de la orden, límite del precio y doble registro
+    const errAnticipo = await validarNuevoAnticipo(supabase, {
+      ordenId: id,
+      monto: Number(body.monto),
+      tipoPago: body.tipoPago,
+      revisarDuplicado: true,
+    });
+    if (errAnticipo) {
+      return NextResponse.json({ success: false, error: errAnticipo.error }, { status: errAnticipo.status });
     }
 
     // Obtener datos de la orden (folio + cliente)

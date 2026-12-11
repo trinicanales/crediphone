@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/reparaciones";
 import { getAuthContext } from "@/lib/auth/server";
 import { asegurarTrackingToken } from "@/lib/reparaciones/tracking-token";
+import { validarAnticiposAlCrear } from "@/lib/reparaciones/anticipos-validacion";
 import { notificarResponsablesKassa } from "@/lib/db/notificaciones";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { guardarVersionPDF } from "@/lib/pdf/versiones-pdf";
@@ -139,6 +140,17 @@ export async function POST(request: Request) {
         },
         { status: 400 }
       );
+    }
+
+    // Anticipos al crear: su suma no puede pasar del presupuesto de la orden
+    {
+      const montosAnt: number[] = Array.isArray(body.anticiposData)
+        ? body.anticiposData.map((a: { monto?: unknown }) => Number(a?.monto))
+        : [];
+      const errAnt = validarAnticiposAlCrear(montosAnt, Number(body.presupuestoTotal) || 0);
+      if (errAnt) {
+        return NextResponse.json({ success: false, error: errAnt.error, message: errAnt.error }, { status: errAnt.status });
+      }
     }
 
     // FOTO OBLIGATORIA: no se crea la orden sin al menos una foto del equipo.

@@ -1,6 +1,13 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { guardarVersionPDF } from "@/lib/pdf/versiones-pdf";
-import { createGarantia, getGarantiaByOrden } from "@/lib/db/reparaciones";
+import {
+  createGarantia,
+  getGarantiaByOrden,
+  aplicarAnticiposOrden,
+  revertirAplicacionAnticipos,
+  type ResultadoAplicacionAnticipos,
+} from "@/lib/db/reparaciones";
+import type { TipoPago, DesglosePagoMixto } from "@/types";
 import { diasGarantia, type TipoPantalla } from "@/lib/reparaciones/garantia";
 
 export interface EfectosEntregaParams {
@@ -218,4 +225,122 @@ export async function ejecutarEfectosEntrega(
   }
 
   return { costosPiezas, montoCajaAdvanced, ingresoNeto };
+}
+
+export interface EntregaCompletaParams {
+  ordenId: string;
+  folio: string;
+  /** Estado en el que se leyó la orden: el candado solo prospera si sigue así. */
+  estadoActual: string;
+  distribuidorId: string | null;
+  clienteId: string | null;
+  precioTotal: number;
+  sesionCajaId: string | null;
+  userId: string;
+  /** Dinero que se cobra ahora para liquidar (0 si los anticipos ya cubren todo). */
+  saldoFinal: number;
+  metodoPago: TipoPago;
+  desgloseMixto?: DesglosePagoMixto | null;
+  origen: "reparaciones" | "pos";
+}
+
+export type EntregaCompletaResultado =
+  | {
+      ok: true;
+      costosPiezas: number;
+      montoCajaAdvanced: number;
+      ingresoNeto: number;
+      /** Id del anticipo con que quedó registrado el saldo final (null si no hubo saldo). */
+      anticipoSaldoId: string | null;
+    }
+  | { ok: false; status: number; error: string; message?: string };
+
+/**
+ * ENTREGA ÚNICA de una orden de reparación — la usan Reparaciones (/entregar) y el cobro del POS
+ * (/pos/reparacion-cobro) para que sean espejo.
+ *  1. CANDADO: la orden solo pasa a "entregado" si sigue en `estadoActual`; con dos peticiones a la vez
+ *     solo una gana, la otra recibe 409 y no cobra nada.
+ *  2. TODO O NADA: anticipos → aplicados, saldo final y movimiento de caja, efectos (bolsa, stock, puntos,
+ *     garantía). Si el dinero falla, se deshace y la orden vuelve a su estado anterior.
+ *  3. Historial.
+ */
+export async function entregarOrdenCompleta(p: EntregaCompletaParams): Promise<EntregaCompletaResultado> {
+  const supabase = createAdminClient();
+  const ahoraISO = new Date().toISOString();
+
+  const { data: reclamada, error: estadoError } = await supabase
+    .from("ordenes_reparacion")
+    .update({ estado: "entregado", fecha_entregado: ahoraISO, fecha_entrega: ahoraISO, updated_at: ahoraISO })
+    .eq("id", p.ordenId)
+    .eq("estado", p.estadoActual)
+    .select("id");
+  if (estadoError) {
+    console.error("Error al marcar entregada:", estadoError);
+    return { ok: false, status: 500, error: "No se pudo marcar la orden como entregada", message: estadoError.message };
+  }
+  if (!reclamada || reclamada.length === 0) {
+    return {
+      ok: false,
+      status: 409,
+      error: "Esta orden ya fue entregada o cambió de estado. Actualiza la pantalla antes de cobrar de nuevo.",
+    };
+  }
+
+  let aplicado: ResultadoAplicacionAnticipos | null = null;
+  try {
+    aplicado = await aplicarAnticiposOrden(
+      p.ordenId,
+      p.folio,
+      p.sesionCajaId ?? undefined,
+      p.saldoFinal,
+      p.metodoPago,
+      p.userId,
+      { distribuidorId: p.distribuidorId, desgloseMixto: p.desgloseMixto ?? null }
+    );
+
+    const efectos = await ejecutarEfectosEntrega({
+      ordenId: p.ordenId,
+      folio: p.folio,
+      distribuidorId: p.distribuidorId,
+      clienteId: p.clienteId,
+      precioTotal: p.precioTotal,
+      sesionCajaId: p.sesionCajaId,
+      userId: p.userId,
+    });
+
+    await supabase.from("historial_estado_orden").insert({
+      orden_id: p.ordenId,
+      estado_anterior: p.estadoActual,
+      estado_nuevo: "entregado",
+      comentario:
+        (p.saldoFinal > 0
+          ? `Equipo entregado. Saldo cobrado: $${p.saldoFinal.toFixed(2)} (${p.metodoPago}).`
+          : "Equipo entregado. Pagado completamente con anticipo(s).") +
+        (p.origen === "pos" ? " Desde POS." : "") +
+        ` Ingreso neto: $${efectos.ingresoNeto.toFixed(2)}`,
+      usuario_id: p.userId,
+    });
+
+    return {
+      ok: true,
+      costosPiezas: efectos.costosPiezas,
+      montoCajaAdvanced: efectos.montoCajaAdvanced,
+      ingresoNeto: efectos.ingresoNeto,
+      anticipoSaldoId: aplicado.saldoAnticipoId,
+    };
+  } catch (e) {
+    console.error("[entrega] Falló la entrega; se deshace:", e);
+    if (aplicado) await revertirAplicacionAnticipos(aplicado);
+    await supabase
+      .from("ordenes_reparacion")
+      .update({ estado: p.estadoActual, fecha_entregado: null, fecha_entrega: null, updated_at: new Date().toISOString() })
+      .eq("id", p.ordenId)
+      .eq("estado", "entregado");
+    return {
+      ok: false,
+      status: 500,
+      error: "No se pudo completar la entrega. No se cobró nada y la orden sigue como estaba. Intenta de nuevo.",
+      message: e instanceof Error ? e.message : "Error desconocido",
+    };
+  }
 }
