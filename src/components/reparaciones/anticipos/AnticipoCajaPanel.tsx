@@ -142,6 +142,9 @@ function ModalCobrarEntregar({
           </div>
         </div>
 
+        {/* Garantía: qué pantalla se instaló */}
+        <SelectorTipoPantalla valor={tipoPantalla} onChange={setTipoPantalla} obligatorio={pideP} />
+
         {/* Método de pago del saldo */}
         {saldo > 0 && (
           <div>

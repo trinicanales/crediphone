@@ -84,3 +84,7 @@ Pendiente de la fase (necesita decisión de Trini):
 - [x] Columnas inexistentes en dinero corregidas: devoluciones (`producto_nombre`), saldos de credito (`pagos` no tiene `estado`), resumen del cliente en POS, garantias del portal.
 - Pendiente que depende de Trini: cierre guiado de cajas abiertas / cierres en $0, conciliacion de anticipos de ordenes viejas.
 - [x] Abonos: el credito solo se marca pagado al cubrir capital + interes. PENDIENTE decidir: las pantallas de credito/cartera muestran saldo sin interes.
+
+## Correccion 2026-12-11 (reporte de Trini: cobrar y entregar no avanzaba)
+- Causa: el servidor exige indicar la pantalla (orden de pantalla) y el aviso se dibujaba detras del modal; en Reparaciones el selector no se dibujaba (import sin usar). Corregido: selector y errores dentro del modal en POS y Reparaciones, error visible, boton bloqueado hasta elegir pantalla.
+- Aviso "hay version nueva, recargar" (/api/version + NEXT_PUBLIC_BUILD_ID) para pestanas abiertas todo el dia.

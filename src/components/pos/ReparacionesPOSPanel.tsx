@@ -169,9 +169,16 @@ interface ModalCobroSaldoProps {
   saldoPendiente: number;
   /** true: al cobrar también se entrega el equipo */
   entrega: boolean;
+  /** Garantía: pantalla instalada */
+  tipoPantalla: TipoPantalla | "";
+  onTipoPantalla: (t: TipoPantalla | "") => void;
+  pidePantalla: boolean;
+  /** Error del servidor: se muestra dentro del modal (si no, queda tapado) */
+  error: string;
+  procesando: boolean;
 }
 
-function ModalCobroSaldo({ onConfirm, onCancel, ordenFolio, saldoPendiente, entrega }: ModalCobroSaldoProps) {
+function ModalCobroSaldo({ onConfirm, onCancel, ordenFolio, saldoPendiente, entrega, tipoPantalla, onTipoPantalla, pidePantalla, error, procesando }: ModalCobroSaldoProps) {
   const [metodoPago, setMetodoPago] = useState<TipoPago>("efectivo");
 
   return (
@@ -217,6 +224,10 @@ function ModalCobroSaldo({ onConfirm, onCancel, ordenFolio, saldoPendiente, entr
           </p>
         </div>
 
+        {entrega && (
+          <SelectorTipoPantalla valor={tipoPantalla} onChange={onTipoPantalla} obligatorio={pidePantalla} />
+        )}
+
         {/* Método de pago */}
         <div className="space-y-2">
           <label className="text-sm font-medium" style={{ color: "var(--color-text-secondary)" }}>
@@ -240,10 +251,17 @@ function ModalCobroSaldo({ onConfirm, onCancel, ordenFolio, saldoPendiente, entr
           </select>
         </div>
 
+        {error && (
+          <p className="text-sm rounded-lg px-3 py-2" style={{ background: "var(--color-danger-bg)", color: "var(--color-danger)" }}>
+            {error}
+          </p>
+        )}
+
         <div className="flex gap-3">
           <button
             onClick={onCancel}
-            className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all"
+            disabled={procesando}
+            className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
             style={{
               background: "var(--color-bg-elevated)",
               color: "var(--color-text-secondary)",
@@ -254,13 +272,14 @@ function ModalCobroSaldo({ onConfirm, onCancel, ordenFolio, saldoPendiente, entr
           </button>
           <button
             onClick={() => onConfirm(metodoPago)}
-            className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all"
+            disabled={procesando || (entrega && pidePantalla && !tipoPantalla)}
+            className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
             style={{
               background: "var(--color-accent)",
               color: "#fff",
             }}
           >
-            {entrega ? "Cobrar y entregar" : "Cobrar"}
+            {procesando ? "Procesando..." : entrega ? "Cobrar y entregar" : "Cobrar"}
           </button>
         </div>
       </div>
@@ -598,7 +617,12 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
 
   const handleCobroSaldoFinal = async (metodoPago: TipoPago) => {
     if (!orden || saldoPendiente <= 0) return;
+    if (seEntregaAlCobrar && faltaPantalla) {
+      setError("Selecciona qué pantalla se instaló (define los días de garantía).");
+      return;
+    }
 
+    setError("");
     setProcesandoCobroSaldo(true);
     try {
       const res = await fetch("/api/pos/reparacion-cobro", {
@@ -613,9 +637,9 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
         }),
       });
 
-      const data = await res.json();
-      if (!data.success) {
-        setError(data.error ?? "Error al cobrar saldo");
+      const data = await res.json().catch(() => null);
+      if (!data?.success) {
+        setError(data?.error ?? `No se pudo cobrar (error ${res.status}). Revisa la orden antes de reintentar.`);
         return;
       }
 
@@ -943,7 +967,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
                   </button>
                   {hayDeuda ? (
                     <button
-                      onClick={() => setShowModalCobroSaldo(true)}
+                      onClick={() => { setError(""); setShowModalCobroSaldo(true); }}
                       disabled={(seEntregaAlCobrar && faltaPantalla) || procesandoCobroSaldo || procesandoAnticipo || procesandoCancelacion || procesandoEntrega}
                       className="py-2.5 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
                       style={{
@@ -1143,6 +1167,11 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
           saldoPendiente={saldoPendiente}
           onConfirm={handleCobroSaldoFinal}
           entrega={seEntregaAlCobrar}
+          tipoPantalla={tipoPantalla}
+          onTipoPantalla={(tipo) => { setError(""); if (orden) setPantallaElegida({ id: orden.id, tipo }); }}
+          pidePantalla={pidePantalla}
+          error={error}
+          procesando={procesandoCobroSaldo}
           onCancel={() => setShowModalCobroSaldo(false)}
         />
       )}

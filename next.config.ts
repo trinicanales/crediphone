@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Identifica la versión publicada: la pantalla compara su versión con la del servidor (AvisoNuevaVersion)
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.GITHUB_SHA ?? String(Date.now()) },
   images: {
     unoptimized: true,
     remotePatterns: [
