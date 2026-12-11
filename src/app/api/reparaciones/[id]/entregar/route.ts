@@ -14,7 +14,7 @@
 import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { aplicarAnticiposOrden } from "@/lib/db/reparaciones";
+import { aplicarAnticiposOrden, revertirAplicacionAnticipos, type ResultadoAplicacionAnticipos } from "@/lib/db/reparaciones";
 import { getSesionActiva } from "@/lib/db/caja";
 import { ejecutarEfectosEntrega } from "@/lib/reparaciones/entrega";
 import { resolverTipoPantalla } from "@/lib/reparaciones/garantia-server";
@@ -110,10 +110,14 @@ export async function POST(
 
     // 5. Cambiar estado primero (si falla, no se aplica nada)
     const ahoraISO = new Date().toISOString();
-    const { error: estadoError } = await supabase
+    // CANDADO: la actualización solo prospera si la orden sigue en el estado que leímos arriba.
+    // Si dos peticiones llegan a la vez (doble clic, dos cajeros), solo una cambia la fila.
+    const { data: reclamada, error: estadoError } = await supabase
       .from("ordenes_reparacion")
       .update({ estado: "entregado", fecha_entregado: ahoraISO, fecha_entrega: ahoraISO, updated_at: ahoraISO })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("estado", orden.estado)
+      .select("id");
     if (estadoError) {
       console.error("Error al marcar entregada:", estadoError);
       return NextResponse.json({
@@ -123,27 +127,58 @@ export async function POST(
       }, { status: 500 });
     }
 
-    // 6. Aplicar anticipos + registrar saldo en caja (igual que el cobro del POS)
-    await aplicarAnticiposOrden(
-      id,
-      orden.folio,
-      sesionCajaId,
-      saldoFinal,
-      metodoPago,
-      userId,
-      { distribuidorId: orden.distribuidor_id ?? null, desgloseMixto: body.desgloseMixto ?? null }
-    );
+    if (!reclamada || reclamada.length === 0) {
+      return NextResponse.json({
+        success: false,
+        error: "Esta orden ya fue entregada o cambió de estado. Actualiza la pantalla antes de cobrar de nuevo.",
+      }, { status: 409 });
+    }
 
-    // 7-8. Efectos compartidos: bolsa virtual, stock (ambas tablas), puntos, PDF de acuse
-    const { costosPiezas, montoCajaAdvanced, ingresoNeto } = await ejecutarEfectosEntrega({
-      ordenId: id,
-      folio: orden.folio,
-      distribuidorId: orden.distribuidor_id ?? null,
-      clienteId: orden.cliente_id ?? null,
-      precioTotal,
-      sesionCajaId: sesionCajaId ?? null,
-      userId,
-    });
+    // 6-8. Anticipos + saldo en caja + efectos de la entrega, TODO o nada: si algo falla se deshace
+    // lo escrito (anticipos, caja) y la orden vuelve a su estado anterior; no queda "entregada" a medias.
+    let aplicado: ResultadoAplicacionAnticipos | null = null;
+    let costosPiezas = 0;
+    let montoCajaAdvanced = 0;
+    let ingresoNeto = 0;
+    try {
+      // 6. Aplicar anticipos + registrar saldo en caja (igual que el cobro del POS)
+      aplicado = await aplicarAnticiposOrden(
+        id,
+        orden.folio,
+        sesionCajaId,
+        saldoFinal,
+        metodoPago,
+        userId,
+        { distribuidorId: orden.distribuidor_id ?? null, desgloseMixto: body.desgloseMixto ?? null }
+      );
+
+      // 7-8. Efectos compartidos: bolsa virtual, stock (ambas tablas), puntos, PDF de acuse
+      const efectos = await ejecutarEfectosEntrega({
+        ordenId: id,
+        folio: orden.folio,
+        distribuidorId: orden.distribuidor_id ?? null,
+        clienteId: orden.cliente_id ?? null,
+        precioTotal,
+        sesionCajaId: sesionCajaId ?? null,
+        userId,
+      });
+      costosPiezas = efectos.costosPiezas;
+      montoCajaAdvanced = efectos.montoCajaAdvanced;
+      ingresoNeto = efectos.ingresoNeto;
+    } catch (errEntrega) {
+      console.error("[entregar] Falló la entrega; se deshace:", errEntrega);
+      if (aplicado) await revertirAplicacionAnticipos(aplicado);
+      await supabase
+        .from("ordenes_reparacion")
+        .update({ estado: orden.estado, fecha_entregado: null, fecha_entrega: null, updated_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("estado", "entregado");
+      return NextResponse.json({
+        success: false,
+        error: "No se pudo completar la entrega. No se cobró nada y la orden sigue como estaba. Intenta de nuevo.",
+        message: errEntrega instanceof Error ? errEntrega.message : "Error desconocido",
+      }, { status: 500 });
+    }
 
     // 9. Registrar historial
     await supabase.from("historial_estado_orden").insert({

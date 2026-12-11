@@ -1524,16 +1524,28 @@ export async function aplicarAnticiposOrden(
   metodoPagoSaldo: TipoPago,
   cobradoPor: string,
   opciones?: { distribuidorId?: string | null; desgloseMixto?: DesglosePagoMixto | null }
-): Promise<void> {
+): Promise<ResultadoAplicacionAnticipos> {
   const supabase = createAdminClient();
   const ahora = new Date().toISOString();
+  const resultado: ResultadoAplicacionAnticipos = { idsAplicados: [], saldoAnticipoId: null, movimientoId: null };
 
-  // 1. Marcar anticipos pendientes como aplicados
-  await supabase
+  try {
+  // 1. Marcar anticipos pendientes como aplicados (se guardan los ids para poder deshacer)
+  const { data: pendientes, error: pendError } = await supabase
     .from("anticipos_reparacion")
-    .update({ estado: "aplicado", fecha_aplicado: ahora })
+    .select("id")
     .eq("orden_id", ordenId)
     .eq("estado", "pendiente");
+  if (pendError) throw new Error(`No se pudieron leer los anticipos: ${pendError.message}`);
+  const idsPendientes = (pendientes || []).map((a: { id: string }) => a.id);
+  if (idsPendientes.length > 0) {
+    const { error: aplicarError } = await supabase
+      .from("anticipos_reparacion")
+      .update({ estado: "aplicado", fecha_aplicado: ahora })
+      .in("id", idsPendientes);
+    if (aplicarError) throw new Error(`No se pudieron aplicar los anticipos: ${aplicarError.message}`);
+    resultado.idsAplicados = idsPendientes;
+  }
 
   // 2. Saldo final: se registra IGUAL que en el POS (decisión de Trini 2026-11-11: cobrar desde
   //    el POS o desde Reparaciones es lo mismo y entra a la venta del día):
@@ -1559,8 +1571,9 @@ export async function aplicarAnticiposOrden(
       .select("id")
       .single();
     if (saldoError) throw new Error(`No se pudo registrar el saldo final: ${saldoError.message}`);
+    resultado.saldoAnticipoId = saldoRow?.id ?? null;
 
-    const { error: movError } = await supabase.from("caja_movimientos").insert({
+    const { data: movRow, error: movError } = await supabase.from("caja_movimientos").insert({
       sesion_id: sesionCajaId,
       tipo: "cobro_reparacion",
       monto: saldoFinal,
@@ -1568,8 +1581,42 @@ export async function aplicarAnticiposOrden(
       referencia_id: saldoRow?.id ?? null,
       distribuidor_id: opciones?.distribuidorId ?? null,
       autorizado_por: cobradoPor,
-    });
-    if (movError) console.error("Error registrando movimiento de saldo final:", movError);
+    }).select("id").single();
+    if (movError) throw new Error(`No se pudo registrar el movimiento de caja: ${movError.message}`);
+    resultado.movimientoId = movRow?.id ?? null;
+  }
+  } catch (e) {
+    // Algo falló a medias: se deshace lo que ya se había escrito para no dejar dinero a medias
+    await revertirAplicacionAnticipos(resultado);
+    throw e;
+  }
+  return resultado;
+}
+
+/** Lo que escribió aplicarAnticiposOrden (para poder deshacerlo si la entrega falla). */
+export interface ResultadoAplicacionAnticipos {
+  idsAplicados: string[];
+  saldoAnticipoId: string | null;
+  movimientoId: string | null;
+}
+
+/**
+ * Deshace aplicarAnticiposOrden: los anticipos aplicados vuelven a "pendiente" y se borran
+ * el cobro del saldo final y su movimiento de caja. Solo toca lo que esa llamada creó.
+ */
+export async function revertirAplicacionAnticipos(r: ResultadoAplicacionAnticipos): Promise<void> {
+  const supabase = createAdminClient();
+  try {
+    if (r.movimientoId) await supabase.from("caja_movimientos").delete().eq("id", r.movimientoId);
+    if (r.saldoAnticipoId) await supabase.from("anticipos_reparacion").delete().eq("id", r.saldoAnticipoId);
+    if (r.idsAplicados.length > 0) {
+      await supabase
+        .from("anticipos_reparacion")
+        .update({ estado: "pendiente", fecha_aplicado: null })
+        .in("id", r.idsAplicados);
+    }
+  } catch (e) {
+    console.error("[entrega] ERROR al deshacer la aplicación de anticipos — revisar a mano:", r, e);
   }
 }
 
