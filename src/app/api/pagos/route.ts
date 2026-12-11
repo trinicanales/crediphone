@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     const supabase = createAdminClient();
     const { data: credito } = await supabase
       .from("creditos")
-      .select("id, distribuidor_id, monto, estado, folio")
+      .select("id, distribuidor_id, monto, tasa_interes, estado, folio")
       .eq("id", body.creditoId)
       .maybeSingle();
 
@@ -66,7 +66,10 @@ export async function POST(request: Request) {
     // Saldo después del pago; si queda en 0 el crédito se marca pagado
     const { data: pagosRows } = await supabase.from("pagos").select("monto").eq("credito_id", credito.id);
     const totalPagado = (pagosRows ?? []).reduce((sum, p) => sum + Number(p.monto ?? 0), 0);
-    const saldoRestante = Math.max(0, Number(credito.monto) - totalPagado);
+    // `monto` es solo el capital financiado: lo que el cliente debe incluye el interés (igual que calcularCredito).
+    // Sin el interés el crédito se marcaba pagado antes de cobrar todas las cuotas.
+    const totalAPagar = Math.round(Number(credito.monto) * (1 + Number(credito.tasa_interes ?? 0) / 100) * 100) / 100;
+    const saldoRestante = Math.max(0, Math.round((totalAPagar - totalPagado) * 100) / 100);
     if (saldoRestante === 0) {
       await supabase.from("creditos").update({ estado: "pagado" }).eq("id", credito.id);
     }
@@ -75,6 +78,7 @@ export async function POST(request: Request) {
       success: true,
       data: nuevoPago,
       saldoRestante,
+      totalAPagar,
       creditoLiquidado: saldoRestante === 0,
     }, { status: 201 });
   } catch (error) {

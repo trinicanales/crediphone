@@ -347,7 +347,7 @@ export default function CreditoDetallePage() {
         clienteNombre: cliente ? [cliente.nombre, cliente.apellido].filter(Boolean).join(" ") : "Cliente",
         clienteTelefono: cliente?.telefono,
         monto,
-        total: credito.monto,
+        total: typeof data.totalAPagar === "number" ? data.totalAPagar : credito.monto,
         saldoRestante: typeof data.saldoRestante === "number" ? data.saldoRestante : Math.max(0, saldoPendiente - monto),
         metodoPago: formPago.metodoPago,
         referencia: formPago.referencia || undefined,

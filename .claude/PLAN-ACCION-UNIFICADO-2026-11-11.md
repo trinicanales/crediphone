@@ -83,3 +83,4 @@ Pendiente de la fase (necesita decisión de Trini):
 - [x] Promociones se pueden cobrar; `incrementar_stock` reparada; venta a credito (enganche al corte y al dinero del dia); venta sin caja bloqueada (las capturadas sin internet se respetan).
 - [x] Columnas inexistentes en dinero corregidas: devoluciones (`producto_nombre`), saldos de credito (`pagos` no tiene `estado`), resumen del cliente en POS, garantias del portal.
 - Pendiente que depende de Trini: cierre guiado de cajas abiertas / cierres en $0, conciliacion de anticipos de ordenes viejas.
+- [x] Abonos: el credito solo se marca pagado al cubrir capital + interes. PENDIENTE decidir: las pantallas de credito/cartera muestran saldo sin interes.
