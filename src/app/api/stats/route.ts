@@ -48,8 +48,8 @@ export async function GET(request: Request) {
       })(),
       // SEGURIDAD: el scoring se filtra por distribuidor para que admin solo vea el suyo
       (() => {
-        let q = supabase.from("scoring_clientes").select("nivel_riesgo");
-        if (!isSuperAdmin && distribuidorId) q = q.eq("distribuidor_id", distribuidorId);
+        let q = supabase.from("scoring_clientes").select("nivel_riesgo, clientes!inner(distribuidor_id)");
+        if (!isSuperAdmin && distribuidorId) q = q.eq("clientes.distribuidor_id", distribuidorId);
         return q;
       })(),
     ]);

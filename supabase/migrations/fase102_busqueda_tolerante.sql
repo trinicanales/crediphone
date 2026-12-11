@@ -1,0 +1,4 @@
+-- Aplicada 2026-12-11 (Supabase MCP, migraciones fase102, fase102b y fase102c).
+-- Extensiones pg_trgm y fuzzystrmatch; funciones norm_txt, pt_palabra, pt_score, buscar_clientes_ids,
+-- buscar_ordenes_ids, buscar_productos_ids (solo service_role); limpieza unica de nombres de clientes y
+-- trigger trg_limpiar_nombre_cliente. El texto completo esta en la base: ver pg_get_functiondef.

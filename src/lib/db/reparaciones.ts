@@ -1124,12 +1124,9 @@ export async function getGarantiaByOrden(
     .from("garantias_reparacion")
     .select("*")
     .eq("orden_id", ordenId)
-    .single();
+    .maybeSingle();
 
   if (error) {
-    if (error.code === "PGRST116") {
-      return null;
-    }
     console.error("Error al obtener garantía:", error);
     throw new Error(`Error al obtener garantía: ${error.message}`);
   }

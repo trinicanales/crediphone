@@ -36,14 +36,20 @@ export async function GET(
         id, estado, motivo, created_at,
         costo_reparacion_actual, costo_partes_actual,
         costo_reparacion_propuesto, costo_partes_propuesto,
-        revisado_at,
-        solicitadoPor:solicitado_por (name),
-        revisadoPor:revisado_por (name)
+        revisado_at, solicitado_por, revisado_por
       `)
       .eq("orden_id", ordenId)
       .order("created_at", { ascending: false });
 
     if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+
+    // Nombres desde public.users (las llaves apuntan a auth.users y de ahí PostgREST no puede traerlos)
+    const idsUsuarios = [...new Set((data ?? []).flatMap((s: any) => [s.solicitado_por, s.revisado_por]).filter(Boolean))];
+    const nombres = new Map<string, string>();
+    if (idsUsuarios.length > 0) {
+      const { data: us } = await supabase.from("users").select("id, name").in("id", idsUsuarios);
+      for (const u of us ?? []) nombres.set(u.id, u.name);
+    }
 
     const mapped = (data ?? []).map((s: any) => ({
       id: s.id,
@@ -55,8 +61,8 @@ export async function GET(
       costoPartesActual: Number(s.costo_partes_actual || 0),
       costoReparacionPropuesto: Number(s.costo_reparacion_propuesto || 0),
       costoPartesPropuesto: Number(s.costo_partes_propuesto || 0),
-      solicitadoPorNombre: s.solicitadoPor?.name ?? null,
-      revisadoPorNombre: s.revisadoPor?.name ?? null,
+      solicitadoPorNombre: nombres.get(s.solicitado_por) ?? null,
+      revisadoPorNombre: nombres.get(s.revisado_por) ?? null,
     }));
 
     return NextResponse.json({

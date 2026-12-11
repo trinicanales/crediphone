@@ -37,7 +37,7 @@ export async function GET() {
       (() => {
         let q = supabase
           .from("pagos")
-          .select("id, monto, metodo_pago, fecha_pago, clientes(nombre)")
+          .select("id, monto, metodo_pago, fecha_pago, creditos(clientes(nombre))")
           .gte("fecha_pago", hace48h)
           .order("fecha_pago", { ascending: false })
           .limit(6);
@@ -101,7 +101,7 @@ export async function GET() {
     const formatMXN = (n: number) =>
       new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(n);
     for (const p of pagosRecientes.data ?? []) {
-      const cliente = (p.clientes as { nombre?: string } | null)?.nombre ?? "Cliente";
+      const cliente = ((p.creditos as unknown as { clientes?: { nombre?: string } | null } | null)?.clientes?.nombre) ?? "Cliente";
       eventos.push({
         id: `pago-${p.id}`,
         tipo: "pago",

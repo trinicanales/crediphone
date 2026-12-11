@@ -101,9 +101,6 @@ export async function eliminarImagen(path: string): Promise<boolean> {
  *  3. Path multi-nivel de R2: "productos/productos/...", "reparaciones/...", "productos/documentos/..."
  *     → construir URL de Cloudflare R2 (dominio público del bucket)
  */
-const SUPABASE_STORAGE_URL =
-  "https://ihvjjfsefnvcrczrcmhp.supabase.co/storage/v1/object/public/productos";
-
 export function obtenerUrlImagen(
   path: string | null | undefined
 ): string | null {
@@ -116,7 +113,9 @@ export function obtenerUrlImagen(
   const segments = path.split("/");
   const isLegacySupabase = segments.length === 2 && segments[0] === "productos";
   if (isLegacySupabase) {
-    return `${SUPABASE_STORAGE_URL}/${path}`;
+    // El bucket "productos" de Supabase Storage ya no existe y esos archivos tampoco están en R2:
+    // pedirlos solo genera un error 400 en cada carga. Sin foto, la pantalla muestra el espacio vacío.
+    return null;
   }
 
   // Caso 3: path multi-nivel → R2 (productos/productos/..., reparaciones/..., etc.)

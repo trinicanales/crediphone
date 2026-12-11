@@ -57,7 +57,7 @@ export async function POST() {
     const { error: cleanupError } = await supabase
       .from("folios_reparacion")
       .update({
-        estado: "expirado",
+        estado: "cancelado", // el CHECK de la tabla solo admite reservado / usado / cancelado
         cancelado_at: new Date().toISOString(),
       })
       .eq("estado", "reservado")
