@@ -141,6 +141,34 @@ export async function POST(request: Request) {
       );
     }
 
+    // FOTO OBLIGATORIA: no se crea la orden sin al menos una foto del equipo.
+    // Vale una foto ya subida (directa o por QR, validada en la base) o archivos que el formulario
+    // sube justo después de crear la orden (el formulario declara cuántos con fotosPendientes).
+    {
+      const idsFotos: string[] = Array.isArray(body.imagenesIds)
+        ? body.imagenesIds.filter((x: unknown): x is string => typeof x === "string" && x.length > 0)
+        : [];
+      let hayFoto = false;
+      if (idsFotos.length > 0) {
+        const { count } = await createAdminClient()
+          .from("imagenes_reparacion")
+          .select("id", { count: "exact", head: true })
+          .in("id", idsFotos);
+        hayFoto = (count ?? 0) > 0;
+      }
+      if (!hayFoto && Number(body.fotosPendientes) > 0) hayFoto = true;
+      if (!hayFoto) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "La foto del equipo es obligatoria",
+            message: "Sube al menos una foto del equipo antes de crear la orden.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // Distribuidor del creador (super_admin puede especificarlo en body)
     const filterDistribuidorId = isSuperAdmin
       ? (body.distribuidorId || null)

@@ -458,6 +458,9 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
     setFormData((prev) => ({ ...prev, [name]: value }));
   }
 
+  // Foto del equipo obligatoria: ya subida (directa/QR) o elegida y pendiente de subir al guardar
+  const sinFoto = imagenes.length === 0 && archivosPendientes.length === 0;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
@@ -469,6 +472,11 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
       !formData.problemaReportado
     ) {
       alert("Por favor completa los campos requeridos: Cliente, Marca, Modelo y Problema");
+      return;
+    }
+
+    if (imagenes.length === 0 && archivosPendientes.length === 0) {
+      alert("La foto del equipo es obligatoria. Sube al menos una foto (galería, cámara o QR) antes de crear la orden.");
       return;
     }
 
@@ -509,6 +517,7 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
         tipoFirma: tipoFirma,
         fechaFirma: new Date().toISOString(),
         imagenesIds: imagenes.map((img) => img.id),
+        fotosPendientes: archivosPendientes.length,
 
         // Fase 8C - Presupuesto + desglose mano de obra / piezas
         presupuestoTotal,
@@ -1291,7 +1300,7 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
                 </div>
                 <div>
                   <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--color-success-text)" }}>Fotos del Dispositivo</h2>
-                  <p style={{ fontSize: "0.875rem", color: "var(--color-text-secondary)" }}>Subida directa o QR desde celular (tras guardar)</p>
+                  <p style={{ fontSize: "0.875rem", color: sinFoto ? "var(--color-danger)" : "var(--color-text-secondary)", fontWeight: sinFoto ? 600 : 400 }}>{sinFoto ? "Obligatoria: sube al menos una foto del equipo para poder crear la orden" : "Subida directa o QR desde celular (tras guardar)"}</p>
                 </div>
               </div>
               <SistemaFotosOrden
@@ -1564,8 +1573,9 @@ export function ModalOrden({ isOpen, onClose, onSuccess }: ModalOrdenProps) {
             type="submit"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            disabled={submitting || !tipoFirma || !firmaData}
-            style={{ flex: 1, borderRadius: "0.75rem", background: "var(--color-primary)", padding: "0.75rem 1.5rem", fontWeight: 700, color: "var(--color-primary-text)", boxShadow: "var(--shadow-md)", opacity: (submitting || !tipoFirma || !firmaData) ? 0.5 : 1 }}
+            disabled={submitting || !tipoFirma || !firmaData || sinFoto}
+            title={sinFoto ? "Sube al menos una foto del equipo" : undefined}
+            style={{ flex: 1, borderRadius: "0.75rem", background: "var(--color-primary)", padding: "0.75rem 1.5rem", fontWeight: 700, color: "var(--color-primary-text)", boxShadow: "var(--shadow-md)", opacity: (submitting || !tipoFirma || !firmaData || sinFoto) ? 0.5 : 1 }}
           >
             {submitting ? (
               <>
