@@ -11,6 +11,7 @@ import type { OrdenReparacionDetallada, EstadoOrdenReparacion } from "@/types";
 import { OfflineBanner } from "@/components/pos/OfflineBanner";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { encolarOperacion } from "@/lib/offline/queue";
+import { ofrecerMensajeEstado } from "@/lib/reparaciones/mensaje-estado";
 
 const ESTADOS_CRITICOS: EstadoOrdenReparacion[] = ["cancelado", "no_reparable"];
 
@@ -370,6 +371,7 @@ export default function PanelTecnicoPage() {
             setOrdenParaEstado(null);
           }}
           onSuccess={cargarOrdenes}
+          onSuccessWithEstado={(nuevoEstado, notas) => ofrecerMensajeEstado(ordenParaEstado, nuevoEstado, notas)}
           ordenId={ordenParaEstado.id}
           folio={ordenParaEstado.folio}
           estadoActual={ordenParaEstado.estado}

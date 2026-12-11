@@ -9,7 +9,7 @@ import {
   MessageSquare, Package, Timer, FileText, Image as ImageIcon,
   DollarSign, Phone, CheckCircle, GitBranch, Printer, Plus, PackageCheck, PackagePlus,
   Download, History, ShieldAlert, UserCog, Link2, Copy, MessageCircle, RotateCcw, Pencil,
-  Smartphone, ChevronDown, AlertTriangle, Lock,
+  Smartphone, ChevronDown, AlertTriangle, Lock, Banknote,
 } from "lucide-react";
 import { EstadoBadge, PrioridadBadge } from "@/components/reparaciones/EstadoBadge";
 import { PresupuestoSummary } from "@/components/reparaciones/detail/PresupuestoSummary";
@@ -19,7 +19,6 @@ import { HistorialNotificaciones } from "@/components/reparaciones/HistorialNoti
 import { ModalEditarOrden } from "@/components/reparaciones/ModalEditarOrden";
 import { ModalEditarPresupuesto } from "@/components/reparaciones/ModalEditarPresupuesto";
 import { ModalCambiarEstado } from "@/components/reparaciones/ModalCambiarEstado";
-import { ModalWhatsAppEstado } from "@/components/reparaciones/ModalWhatsAppEstado";
 import { PiezasInventarioPanel } from "@/components/reparaciones/PiezasInventarioPanel";
 import { AnticipoCajaPanel } from "@/components/reparaciones/anticipos/AnticipoCajaPanel";
 import { CentroMensajesPanel } from "@/components/reparaciones/mensajeria/CentroMensajesPanel";
@@ -27,6 +26,8 @@ import { BitacoraTiempoPanel } from "@/components/reparaciones/BitacoraTiempoPan
 import { Card } from "@/components/ui/Card";
 import type { OrdenReparacionDetallada, ReparacionDiagnostico, CondicionesFuncionamiento, EstadoFisicoDispositivo } from "@/types";
 import { generarMensajePromocion, generarMensajePresupuesto, generarMensajeSeguimiento, generarLinkWhatsApp } from "@/lib/whatsapp-reparaciones";
+import { ofrecerMensajeEstado } from "@/lib/reparaciones/mensaje-estado";
+import { ModalAgregarAnticipo } from "@/components/reparaciones/anticipos/ModalAgregarAnticipo";
 
 interface OrdenDrawerProps {
   ordenId: string | null;
@@ -272,10 +273,8 @@ export function OrdenDrawer({ ordenId, onClose, onRefresh, defaultTab = "resumen
   const [trackingCopiado, setTrackingCopiado] = useState(false);
   // E5: teléfono copiado
   const [telefonoCopiado, setTelefonoCopiado] = useState(false);
-  // E8: Modal WA post-cambio de estado
-  const [waModalOpen, setWaModalOpen] = useState(false);
-  const [waModalEstado, setWaModalEstado] = useState<import("@/types").EstadoOrdenReparacion>("recibido");
-  const [waModalNotas, setWaModalNotas] = useState<string | undefined>(undefined);
+  // Anticipo directo desde el encabezado de la tarjeta
+  const [modalAnticipoOpen, setModalAnticipoOpen] = useState(false);
   // E7: Aprobar presencialmente
   const [aprobandoPresencial, setAprobandoPresencial] = useState(false);
   // Compartir tracking (panel expandible)
@@ -1027,14 +1026,37 @@ export function OrdenDrawer({ ordenId, onClose, onRefresh, defaultTab = "resumen
         cantidad: parseInt(agregarParteCantidad) || 1,
         costo: parseFloat(agregarParteCosto) || 0,
       };
-      const nuevasPartes = [...partesActuales, nuevaParte];
+      // La cotización se reconstruye desde estas partes: se incluyen también las piezas ya cotizadas
+      // para que no se pierdan las que se agregaron por otro lado.
+      const yaListadas = new Set([...partesActuales, nuevaParte].map((p: { parte?: string }) => (p.parte ?? "").trim().toLowerCase()));
+      const deCotizacion = (orden.piezasCotizacion ?? [])
+        .filter((p) => !yaListadas.has(p.nombre.trim().toLowerCase()))
+        .map((p) => ({ parte: p.nombre, cantidad: p.cantidad, costo: p.precioUnitario, productoId: p.productoId }));
+      const nuevasPartes = [...partesActuales, nuevaParte, ...deCotizacion];
+      // PUT (esta ruta no tiene PATCH: antes el botón no guardaba y no avisaba). Se manda el diagnóstico
+      // completo para no borrar mano de obra, notas ni fecha estimada.
       const res = await fetch(`/api/reparaciones/${orden.id}`, {
-        method: "PATCH",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diagnostico: { partesReemplazadas: nuevasPartes } }),
+        body: JSON.stringify({
+          diagnostico: {
+            diagnosticoTecnico: orden.diagnosticoTecnico,
+            costoReparacion: orden.costoReparacion ?? 0,
+            costoPartes: orden.costoPartes ?? 0,
+            partesReemplazadas: nuevasPartes,
+            fechaEstimadaEntrega: orden.fechaEstimadaEntrega,
+            notasTecnico: orden.notasTecnico,
+            requiereAprobacion: orden.requiereAprobacion,
+          },
+        }),
       });
-      const data = await res.json();
-      if (data.success) {
+      const data = await res.json().catch(() => null);
+      if (!data?.success) {
+        alert(data?.error ?? "No se pudo agregar la pieza. Intenta de nuevo.");
+        return;
+      }
+      if (data.precioPendienteAprobacion) alert(data.message);
+      {
         setMostrarFormAgregarParte(false);
         setAgregarParteNombre("");
         setAgregarParteCosto("");
@@ -1042,7 +1064,9 @@ export function OrdenDrawer({ ordenId, onClose, onRefresh, defaultTab = "resumen
         setAgregarParteBusqueda([]);
         fetchOrden();
       }
-    } catch { /* silencioso */ } finally {
+    } catch {
+      alert("No se pudo agregar la pieza: error de conexión.");
+    } finally {
       setGuardandoParte(false);
     }
   }
@@ -2730,13 +2754,16 @@ export function OrdenDrawer({ ordenId, onClose, onRefresh, defaultTab = "resumen
                     if (!orden) return;
                     setGuardandoCotizacion(true);
                     try {
+                      // PUT: esta ruta no tiene PATCH (antes "Guardar cotización" no guardaba y no avisaba)
                       const res = await fetch(`/api/reparaciones/${orden.id}`, {
-                        method: "PATCH",
+                        method: "PUT",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ piezasCotizacion: piezasCotEditadas }),
                       });
-                      const json = await res.json();
-                      if (json.success) {
+                      const json = await res.json().catch(() => null);
+                      if (!json?.success) {
+                        alert(json?.error ?? "No se pudo guardar la cotización. Intenta de nuevo.");
+                      } else {
                         setOrden((prev) => prev ? { ...prev, piezasCotizacion: piezasCotEditadas } : prev);
                         setEditandoCotizacion(false);
                         setEditPiezaCotId(null);
@@ -3865,6 +3892,18 @@ export function OrdenDrawer({ ordenId, onClose, onRefresh, defaultTab = "resumen
                 <span className="ml-1">Listo</span>
               </button>
             )}
+            {/* Anticipo directo: sin abrir el presupuesto */}
+            {orden && !["entregado", "cancelado", "no_reparable"].includes(orden.estado) && (
+              <button
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium"
+                style={{ color: "var(--color-success-text)", background: "var(--color-success-bg)", border: "1px solid var(--color-success)" }}
+                onClick={() => setModalAnticipoOpen(true)}
+                title="Registrar un anticipo"
+              >
+                <Banknote className="w-3.5 h-3.5" />
+                <span className="ml-1">Anticipo</span>
+              </button>
+            )}
             {/* Botón de estado genérico para el resto de transiciones */}
             {orden && !["entregado", "cancelado", "no_reparable"].includes(orden.estado) && (
               <button
@@ -4230,24 +4269,23 @@ export function OrdenDrawer({ ordenId, onClose, onRefresh, defaultTab = "resumen
             folio={orden.folio}
             estadoActual={orden.estado}
             onSuccess={handleSuccess}
-            onSuccessWithEstado={(nuevoEstado, notas) => {
-              if (orden.clienteTelefono) {
-                setWaModalEstado(nuevoEstado);
-                setWaModalNotas(notas);
-                setWaModalOpen(true);
-              }
-            }}
+            onSuccessWithEstado={(nuevoEstado, notas) => ofrecerMensajeEstado(orden, nuevoEstado, notas)}
             estadoInicial={estadoInicialModal}
           />
-          {orden.clienteTelefono && (
-            <ModalWhatsAppEstado
-              isOpen={waModalOpen}
-              onClose={() => setWaModalOpen(false)}
-              orden={orden}
-              nuevoEstado={waModalEstado}
-              notas={waModalNotas}
-            />
-          )}
+          <ModalAgregarAnticipo
+            isOpen={modalAnticipoOpen}
+            onClose={() => setModalAnticipoOpen(false)}
+            ordenId={orden.id}
+            ordenFolio={orden.folio}
+            saldoPendiente={Math.max(0, (orden.presupuestoTotal || orden.costoTotal || 0) - (orden.totalAnticipos ?? 0))}
+            totalOrden={orden.presupuestoTotal || orden.costoTotal || 0}
+            esTecnico={user?.role === "tecnico"}
+            clienteNombre={[orden.clienteNombre, orden.clienteApellido].filter(Boolean).join(" ")}
+            clienteTelefono={orden.clienteTelefono}
+            equipo={[orden.marcaDispositivo, orden.modeloDispositivo].filter(Boolean).join(" ")}
+            enlaceSeguimiento={orden.trackingToken ? `${typeof window !== "undefined" ? window.location.origin : ""}/tracking/${orden.trackingToken}` : null}
+            onSuccess={handleSuccess}
+          />
         </>
       )}
 

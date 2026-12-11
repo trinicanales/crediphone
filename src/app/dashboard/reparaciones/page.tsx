@@ -21,6 +21,7 @@ import { OfflineBanner } from "@/components/pos/OfflineBanner";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { createClient } from "@/lib/supabase/client";
 import { encolarOperacion } from "@/lib/offline/queue";
+import { ofrecerMensajeEstado } from "@/lib/reparaciones/mensaje-estado";
 
 const COLUMNAS_REPARACIONES_CSV: ColumnaExport<OrdenReparacionDetallada>[] = [
   { header: "Folio", accessor: "folio" },
@@ -807,6 +808,7 @@ export default function ReparacionesPage() {
           isOpen={modalCambiarEstadoOpen}
           onClose={() => { setModalCambiarEstadoOpen(false); setSelectedOrdenForEstado(null); }}
           onSuccess={fetchOrdenes}
+          onSuccessWithEstado={(nuevoEstado, notas) => ofrecerMensajeEstado(selectedOrdenForEstado, nuevoEstado, notas)}
           ordenId={selectedOrdenForEstado.id}
           folio={selectedOrdenForEstado.folio}
           estadoActual={selectedOrdenForEstado.estado}

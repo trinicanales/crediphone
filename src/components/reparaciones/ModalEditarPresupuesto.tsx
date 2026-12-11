@@ -48,7 +48,10 @@ export function ModalEditarPresupuesto({
       setErrors({});
       fetchAnticipos();
     }
-  }, [isOpen, orden]);
+    // Solo al abrir / cambiar de orden: si dependía del objeto `orden`, cualquier recarga automática de la
+    // tarjeta borraba la pantalla o el servicio que se estaba agregando.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, orden.id]);
 
   async function fetchAnticipos() {
     try {
@@ -101,9 +104,8 @@ export function ModalEditarPresupuesto({
         precioManoObra,
       };
 
-      if (piezas.length > 0) {
-        payload.piezasCotizacion = piezas;
-      }
+      // Siempre se envía (aunque quede vacía): antes, quitar la última pieza no se guardaba
+      payload.piezasCotizacion = piezas;
 
       const res = await fetch(`/api/reparaciones/${orden.id}/presupuesto`, {
         method: "PATCH",

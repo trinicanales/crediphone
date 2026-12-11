@@ -92,7 +92,7 @@ export function ModalAgregarAnticipo({
       errors.monto = "El monto debe ser mayor a 0";
     }
 
-    if (monto > saldoPendiente) {
+    if (totalOrden > 0 && monto > saldoPendiente) {
       errors.monto = `El anticipo (${formatCurrency(monto)}) no puede exceder el saldo pendiente (${formatCurrency(saldoPendiente)})`;
     }
 
@@ -189,9 +189,9 @@ export function ModalAgregarAnticipo({
           <div className="flex items-center gap-3">
             <DollarSign className="w-5 h-5" style={{ color: "var(--color-accent)" }} />
             <div>
-              <p className="text-sm" style={{ color: "var(--color-accent)" }}>Saldo Pendiente</p>
+              <p className="text-sm" style={{ color: "var(--color-accent)" }}>{totalOrden > 0 ? "Saldo Pendiente" : "Sin presupuesto todavía"}</p>
               <p className="text-xl font-bold" style={{ color: "var(--color-text-primary)", fontFamily: "var(--font-data)" }}>
-                {formatCurrency(saldoPendiente)}
+                {totalOrden > 0 ? formatCurrency(saldoPendiente) : "El anticipo se descuenta del total"}
               </p>
             </div>
           </div>
@@ -380,7 +380,7 @@ export function ModalAgregarAnticipo({
         </div>
 
         {/* Advertencia si excede el saldo */}
-        {monto > saldoPendiente && (
+        {totalOrden > 0 && monto > saldoPendiente && (
           <div className="rounded-lg p-4" style={{ background: "var(--color-warning-bg)", border: "1px solid var(--color-warning)" }}>
             <div className="flex gap-3">
               <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: "var(--color-warning)" }} />

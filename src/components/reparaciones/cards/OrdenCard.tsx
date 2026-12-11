@@ -9,13 +9,14 @@ import {
 import { EstadoBadge, PrioridadBadge } from "@/components/reparaciones/EstadoBadge";
 import { StepperReparacion } from "@/components/reparaciones/StepperReparacion";
 import { ModalCancelacion } from "@/components/reparaciones/ModalCancelacion";
-import { ModalWhatsAppEstado } from "@/components/reparaciones/ModalWhatsAppEstado";
 import { AccionesOrdenPanel } from "@/components/reparaciones/AccionesOrdenPanel";
 import { ModalSegundoDiagnostico } from "@/components/reparaciones/ModalSegundoDiagnostico";
 import type { OrdenReparacionDetallada, EstadoOrdenReparacion } from "@/types";
 import { generarMensajeSeguimiento, generarLinkWhatsApp } from "@/lib/whatsapp-reparaciones";
 import { useAuth } from "@/components/AuthProvider";
 import { transicionesManuales } from "@/lib/reparaciones/estados";
+import { ofrecerMensajeEstado } from "@/lib/reparaciones/mensaje-estado";
+import { ModalAgregarAnticipo } from "@/components/reparaciones/anticipos/ModalAgregarAnticipo";
 
 // ─── Utilidades de módulo ─────────────────────────────────────────────────────
 function formatCurrency(n: number) {
@@ -209,8 +210,7 @@ export function OrdenCard({
   const [phoneMenuOpen, setPhoneMenuOpen] = useState(false);
   const [estadoMenuOpen, setEstadoMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const [modalWAOpen, setModalWAOpen] = useState(false);
-  const [nuevoEstadoWA, setNuevoEstadoWA] = useState<EstadoOrdenReparacion>("recibido");
+  const [modalAnticipoOpen, setModalAnticipoOpen] = useState(false);
   const [modalSegundoDiagOpen, setModalSegundoDiagOpen] = useState(false);
   const [modalCancelarOpen, setModalCancelarOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -244,8 +244,7 @@ export function OrdenCard({
     const result = await onCambiarEstado(orden, nuevoEstado, extra);
     // result === undefined significa que el padre no devuelve bool (ej. modal crítico)
     if (result === undefined || result === true) {
-      setNuevoEstadoWA(nuevoEstado);
-      setModalWAOpen(true);
+      ofrecerMensajeEstado(orden, nuevoEstado);
     }
   }
 
@@ -545,6 +544,15 @@ export function OrdenCard({
               onNuevoDiagnostico={() => setModalSegundoDiagOpen(true)}
               onRegistrarEntrega={() => onOpenDrawer(orden)}
             />
+            <button
+              type="button"
+              onClick={() => setModalAnticipoOpen(true)}
+              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold"
+              style={{ color: "var(--color-success-text)", background: "var(--color-success-bg)", border: "1px solid var(--color-success)" }}
+            >
+              <Banknote className="w-3.5 h-3.5" />
+              Registrar anticipo
+            </button>
 
             {/* Menú ⋯ (admin/super_admin) */}
             {(canEdit || canDelete) && (
@@ -624,17 +632,26 @@ export function OrdenCard({
         onConfirm={() => {
           setModalCancelarOpen(false);
           onRefresh();
+          ofrecerMensajeEstado(orden, "cancelado");
         }}
         folio={orden.folio}
         ordenId={orden.id}
       />
 
-      {/* ── Modal WA notificación de cambio de estado ── */}
-      <ModalWhatsAppEstado
-        isOpen={modalWAOpen}
-        onClose={() => setModalWAOpen(false)}
-        orden={orden}
-        nuevoEstado={nuevoEstadoWA}
+      {/* ── Anticipo directo desde la tarjeta ── */}
+      <ModalAgregarAnticipo
+        isOpen={modalAnticipoOpen}
+        onClose={() => setModalAnticipoOpen(false)}
+        ordenId={orden.id}
+        ordenFolio={orden.folio}
+        saldoPendiente={Math.max(0, (orden.presupuestoTotal || orden.costoTotal || 0) - (orden.totalAnticipos ?? 0))}
+        totalOrden={orden.presupuestoTotal || orden.costoTotal || 0}
+        esTecnico={userRole === "tecnico"}
+        clienteNombre={[orden.clienteNombre, orden.clienteApellido].filter(Boolean).join(" ")}
+        clienteTelefono={orden.clienteTelefono}
+        equipo={[orden.marcaDispositivo, orden.modeloDispositivo].filter(Boolean).join(" ")}
+        enlaceSeguimiento={orden.trackingToken ? `${typeof window !== "undefined" ? window.location.origin : ""}/tracking/${orden.trackingToken}` : null}
+        onSuccess={onRefresh}
       />
 
       {/* ── Modal segundo diagnóstico / nuevo problema ── */}

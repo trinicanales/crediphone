@@ -88,3 +88,9 @@ Pendiente de la fase (necesita decisión de Trini):
 ## Correccion 2026-12-11 (reporte de Trini: cobrar y entregar no avanzaba)
 - Causa: el servidor exige indicar la pantalla (orden de pantalla) y el aviso se dibujaba detras del modal; en Reparaciones el selector no se dibujaba (import sin usar). Corregido: selector y errores dentro del modal en POS y Reparaciones, error visible, boton bloqueado hasta elegir pantalla.
 - Aviso "hay version nueva, recargar" (/api/version + NEXT_PUBLIC_BUILD_ID) para pestanas abiertas todo el dia.
+
+## Avance 2026-12-11 (pedido de Trini: puntos 2, 4 y 5)
+- [x] Guardar cotizacion y agregar parte en la tarjeta de la orden no guardaban (llamaban a PATCH, que la ruta no tiene) y no avisaban; ahora usan PUT y muestran el error. Quitar la ultima pieza del presupuesto ahora si se guarda. El formulario de presupuesto ya no se reinicia solo.
+- [x] Mensaje al cliente tras cambiar de estado: ventana global (MensajeEstadoHost) para tarjeta, drawer, cambios criticos y cancelacion; el texto de presupuesto/seguimiento lleva el enlace de seguimiento.
+- [x] Boton Registrar anticipo en la tarjeta y en el encabezado del drawer (sin abrir el presupuesto); si no hay presupuesto aun, no se limita por saldo.
+- [ ] Punto 1 (formulario crear orden compacto) y punto 3 (fallas por categoria): propuesta enviada a Trini, esperando visto bueno.

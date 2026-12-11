@@ -592,7 +592,7 @@ export async function PUT(
       // Obtener precio_mano_obra y precio_total actual para no pisarlo y auditar el cambio
       const { data: ordenActual } = await supabase
         .from("ordenes_reparacion")
-        .select("precio_mano_obra, precio_total, distribuidor_id")
+        .select("precio_mano_obra, precio_total, distribuidor_id, piezas_cotizacion, snapshot_cotizacion_inicial")
         .eq("id", id)
         .single();
       const manoObra = Number(ordenActual?.precio_mano_obra ?? 0);
@@ -603,7 +603,12 @@ export async function PUT(
         .update({
           piezas_cotizacion: piezas,
           precio_piezas: nuevoPrecioPiezas,
+          costo_partes: nuevoPrecioPiezas, // costo_total (columna generada) = costo_reparacion + costo_partes
           precio_total: nuevoTotal,
+          // la primera vez que se edita se guarda la cotización inicial (para marcar "cotización modificada")
+          ...(!ordenActual?.snapshot_cotizacion_inicial && ordenActual?.piezas_cotizacion
+            ? { snapshot_cotizacion_inicial: ordenActual.piezas_cotizacion }
+            : {}),
         })
         .eq("id", id)
         .select()

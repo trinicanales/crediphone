@@ -22,13 +22,15 @@ function generarMensaje(
   const equipo = `${orden.marcaDispositivo} ${orden.modeloDispositivo}`.trim();
   const folio = orden.folio;
   const nota = notas ? `\n\n📝 Nota: ${notas}` : "";
+  // Seguimiento público (pide los últimos 4 dígitos del teléfono): ahí el cliente aprueba el presupuesto y ve el avance
+  const enlace = typeof window !== "undefined" ? `\n\n🔎 Sigue tu equipo aquí: ${window.location.origin}/reparacion/${folio}` : "";
 
   switch (nuevoEstado) {
     case "diagnostico":
       return `Hola ${nombre} 👋\n\nHemos comenzado el *diagnóstico* de tu ${equipo} (${folio}).\n\nTe avisaremos en cuanto tengamos el resultado.${nota}`;
 
     case "presupuesto":
-      return `Hola ${nombre} 👋\n\nEl diagnóstico de tu ${equipo} está listo. Te enviamos el *presupuesto* para tu revisión y aprobación (${folio}).\n\nPor favor confírmanos si deseas proceder con la reparación.${nota}`;
+      return `Hola ${nombre} 👋\n\nEl diagnóstico de tu ${equipo} está listo. Te enviamos el *presupuesto* para tu revisión y aprobación (${folio}).\n\nPor favor confírmanos si deseas proceder con la reparación.${nota}${enlace}`;
 
     case "aprobado":
       return `Hola ${nombre} ✅\n\nHemos registrado tu *aprobación* del presupuesto para tu ${equipo} (${folio}).\n\nProcedremos con la reparación a la brevedad.${nota}`;
@@ -37,7 +39,7 @@ function generarMensaje(
       return `Hola ${nombre} ⏳\n\nTu ${equipo} está *en espera de piezas* (${folio}).\n\nTe notificaremos cuando lleguen y podamos continuar la reparación.${nota}`;
 
     case "en_reparacion":
-      return `Hola ${nombre} 🔧\n\nTu ${equipo} está *en reparación* en este momento (${folio}).\n\nTe avisaremos cuando esté listo.${nota}`;
+      return `Hola ${nombre} 🔧\n\nTu ${equipo} está *en reparación* en este momento (${folio}).\n\nTe avisaremos cuando esté listo.${nota}${enlace}`;
 
     case "completado":
     case "listo_entrega":

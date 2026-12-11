@@ -13,6 +13,7 @@ import { useNotificacionesRealtime } from "@/hooks/useNotificacionesRealtime";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { ComprobanteHost } from "@/components/print/ComprobanteHost";
 import { AvisoNuevaVersion } from "@/components/layout/AvisoNuevaVersion";
+import { MensajeEstadoHost } from "@/components/reparaciones/MensajeEstadoHost";
 
 // ── Etiquetas de rutas para el breadcrumb ────────────────────────────────────
 
@@ -82,6 +83,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <DashboardShellInner>{children}</DashboardShellInner>
           <ComprobanteHost />
           <AvisoNuevaVersion />
+          <MensajeEstadoHost />
         </DistribuidorProvider>
       </ConfigProvider>
     </AuthProvider>
