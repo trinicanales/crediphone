@@ -96,6 +96,25 @@ export async function POST(
 
     const supabase = createAdminClient();
 
+    // Anti doble registro (doble clic / reintento): mismo monto y mismo tipo de pago
+    // en la misma orden durante los últimos 2 minutos → se rechaza el segundo.
+    const { data: repetido } = await supabase
+      .from("anticipos_reparacion")
+      .select("id")
+      .eq("orden_id", id)
+      .eq("monto", Number(body.monto))
+      .eq("tipo_pago", body.tipoPago)
+      .neq("estado", "devuelto")
+      .gte("created_at", new Date(Date.now() - 120_000).toISOString())
+      .limit(1)
+      .maybeSingle();
+    if (repetido) {
+      return NextResponse.json(
+        { success: false, error: "Este anticipo ya se acaba de registrar (mismo monto y forma de pago). Revisa la lista de anticipos antes de volver a registrarlo." },
+        { status: 409 }
+      );
+    }
+
     // Obtener datos de la orden (folio + cliente)
     const { data: orden } = await supabase
       .from("ordenes_reparacion")

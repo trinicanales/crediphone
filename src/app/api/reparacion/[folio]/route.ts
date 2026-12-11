@@ -137,6 +137,8 @@ export async function GET(
         fecha_recepcion,
         fecha_estimada_entrega,
         fecha_completado,
+        fecha_entrega,
+        fecha_entregado,
         es_garantia,
         costo_total,
         precio_total,
@@ -183,9 +185,27 @@ export async function GET(
     // Obtener historial de estados (solo los campos públicos)
     const { data: historial } = await supabase
       .from("historial_estado_orden")
-      .select("estado_nuevo, estado_anterior, comentario, created_at")
+      .select("estado_nuevo, estado_anterior, created_at")
       .eq("orden_id", orden.id)
       .order("created_at", { ascending: true });
+
+    // Anticipos vigentes (pendientes + aplicados; los devueltos no cuentan) y garantía
+    const { data: anticiposDb } = await supabase
+      .from("anticipos_reparacion")
+      .select("monto")
+      .eq("orden_id", orden.id)
+      .neq("estado", "devuelto");
+    const anticiposTotal = (anticiposDb ?? []).reduce((s: number, a: any) => s + Number(a.monto || 0), 0);
+    // Mismo criterio de precio que Reparaciones/POS: precio_total y, si no hay, costo_total
+    const precioTotal = Number(orden.precio_total) || Number(orden.costo_total) || 0;
+
+    const { data: garantiaDb } = await supabase
+      .from("garantias_reparacion")
+      .select("dias_garantia, fecha_inicio, fecha_vencimiento, estado")
+      .eq("orden_id", orden.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
     return NextResponse.json({
       success: true,
@@ -201,7 +221,19 @@ export async function GET(
         fechaEstimadaEntrega: orden.fecha_estimada_entrega,
         fechaCompletado: orden.fecha_completado,
         esGarantia: orden.es_garantia,
-        costoTotal: orden.costo_total || orden.precio_total || 0,
+        costoTotal: precioTotal,
+        precioTotal,
+        anticiposTotal,
+        saldoPendiente: Math.max(0, precioTotal - anticiposTotal),
+        fechaEntrega: orden.fecha_entrega || orden.fecha_entregado || null,
+        garantia: garantiaDb
+          ? {
+              dias: garantiaDb.dias_garantia,
+              fechaInicio: garantiaDb.fecha_inicio,
+              fechaVencimiento: garantiaDb.fecha_vencimiento,
+              estado: garantiaDb.estado,
+            }
+          : null,
         requiereAprobacion: orden.requiere_aprobacion,
         aprobadoPorCliente: orden.aprobado_por_cliente,
         aprobacionParcial: orden.aprobacion_parcial,

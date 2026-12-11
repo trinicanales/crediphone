@@ -128,9 +128,24 @@ export async function GET(
       .from("anticipos_reparacion")
       .select("monto, tipo_pago, fecha_anticipo, notas")
       .eq("orden_id", trackingData.orden_id)
+      .neq("estado", "devuelto")
       .order("fecha_anticipo", { ascending: false });
 
     const totalAnticipos = anticipos?.reduce((sum, a) => sum + Number(a.monto), 0) || 0;
+
+    // Garantía y fecha real de entrega (se muestran al cliente)
+    const { data: garantiaDb } = await supabase
+      .from("garantias_reparacion")
+      .select("dias_garantia, fecha_inicio, fecha_vencimiento, estado")
+      .eq("orden_id", trackingData.orden_id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const { data: fechasEntrega } = await supabase
+      .from("ordenes_reparacion")
+      .select("fecha_entrega, fecha_entregado")
+      .eq("id", trackingData.orden_id)
+      .maybeSingle();
 
     // Obtener fotos del equipo (públicas — el cliente puede ver su propio equipo)
     const { data: fotosDb } = await supabase
@@ -249,7 +264,16 @@ export async function GET(
           aprobadoPorCliente: orden.aprobadoPorCliente,
           esGarantia: orden.esGarantia,
           totalAnticipos,
-          saldoPendiente: totalCliente - totalAnticipos,
+          saldoPendiente: Math.max(0, totalCliente - totalAnticipos),
+          fechaEntrega: fechasEntrega?.fecha_entrega || fechasEntrega?.fecha_entregado || null,
+          garantia: garantiaDb
+            ? {
+                dias: garantiaDb.dias_garantia,
+                fechaInicio: garantiaDb.fecha_inicio,
+                fechaVencimiento: garantiaDb.fecha_vencimiento,
+                estado: garantiaDb.estado,
+              }
+            : null,
           checklistApertura,
         },
         cliente: {

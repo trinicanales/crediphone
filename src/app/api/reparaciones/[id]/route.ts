@@ -401,7 +401,7 @@ export async function PUT(
             const { randomBytes } = await import("crypto");
             const token = randomBytes(32).toString("hex");
             const expiresAt = new Date();
-            expiresAt.setDate(expiresAt.getDate() + 90);
+            expiresAt.setDate(expiresAt.getDate() + 180); // reparación + garantía
             await supabaseT.from("tracking_tokens").insert({
               orden_id: id,
               token,

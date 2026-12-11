@@ -65,7 +65,7 @@ export async function GET(
       token = crypto.randomBytes(32).toString("hex"); // 64 chars hex
 
       const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 90);
+      expiresAt.setDate(expiresAt.getDate() + 180); // reparación + garantía
 
       // Desactivar tokens anteriores si existen
       if (existing) {

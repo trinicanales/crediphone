@@ -37,6 +37,11 @@ interface OrdenPublica {
   fechaCompletado?: string;
   esGarantia: boolean;
   costoTotal: number;
+  precioTotal?: number;
+  anticiposTotal?: number;
+  saldoPendiente?: number;
+  fechaEntrega?: string | null;
+  garantia?: { dias: number; fechaInicio?: string; fechaVencimiento?: string; estado?: string } | null;
   requiereAprobacion: boolean;
   aprobadoPorCliente: boolean;
   aprobacionParcial?: boolean;
@@ -426,7 +431,7 @@ export default function ReparacionFolioPage() {
         )}
 
         {/* Seguimiento completo: se desbloquea con los últimos 4 dígitos del teléfono */}
-        {orden.requiereVerificacion && !estadosFinales.includes(orden.estado) && (
+        {orden.requiereVerificacion && (
           <div className="rounded-xl p-4 space-y-3"
             style={{ background: "var(--color-bg-surface)", border: "1px solid var(--color-border-subtle)", boxShadow: "var(--shadow-sm)" }}
           >
@@ -521,8 +526,53 @@ export default function ReparacionFolioPage() {
                 </span>
               </div>
             )}
+            {orden.fechaEntrega && (
+              <div className="flex justify-between py-2.5">
+                <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>Entregado</span>
+                <span className="text-sm font-medium" style={{ color: "var(--color-success)" }}>
+                  {formatFecha(orden.fechaEntrega)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
+
+        {/* Pago y garantía */}
+        {(orden.precioTotal ?? orden.costoTotal) > 0 && (
+          <div className="rounded-xl overflow-hidden"
+            style={{ background: "var(--color-bg-surface)", border: "1px solid var(--color-border-subtle)", boxShadow: "var(--shadow-sm)" }}
+          >
+            <div className="p-5 divide-y" style={{ borderColor: "var(--color-border-subtle)" }}>
+              <div className="flex justify-between py-2.5">
+                <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>Precio</span>
+                <span className="text-sm font-semibold font-mono" style={{ color: "var(--color-text-primary)" }}>
+                  {(orden.precioTotal ?? orden.costoTotal).toLocaleString("es-MX", { style: "currency", currency: "MXN" })}
+                </span>
+              </div>
+              <div className="flex justify-between py-2.5">
+                <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>Anticipos</span>
+                <span className="text-sm font-medium font-mono" style={{ color: "var(--color-success)" }}>
+                  {(orden.anticiposTotal ?? 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" })}
+                </span>
+              </div>
+              <div className="flex justify-between py-2.5">
+                <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>Saldo</span>
+                <span className="text-sm font-semibold font-mono" style={{ color: (orden.saldoPendiente ?? 0) > 0 ? "var(--color-danger)" : "var(--color-success)" }}>
+                  {(orden.saldoPendiente ?? 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" })}
+                </span>
+              </div>
+              {orden.garantia && (
+                <div className="flex justify-between py-2.5">
+                  <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>Garantía</span>
+                  <span className="text-sm font-medium text-right" style={{ color: "var(--color-text-primary)" }}>
+                    {orden.garantia.dias} días
+                    {orden.garantia.fechaVencimiento ? ` — hasta ${formatFecha(orden.garantia.fechaVencimiento)}` : ""}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Técnico */}
         {orden.tecnicoNombre && (

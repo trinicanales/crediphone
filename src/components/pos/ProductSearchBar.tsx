@@ -5,7 +5,7 @@ import { Search, QrCode, X, Smartphone } from "lucide-react";
 import Image from "next/image";
 import { Input } from "@/components/ui/Input";
 import { BarcodeScanner } from "@/components/inventario/BarcodeScanner";
-import { MobileScannerQR } from "@/components/pos/MobileScannerQR";
+import { MobileScannerQR, type ResultadoEscaneo } from "@/components/pos/MobileScannerQR";
 import { obtenerUrlImagen } from "@/lib/storage";
 import type { Producto } from "@/types";
 
@@ -100,8 +100,8 @@ export function ProductSearchBar({ onSelectProduct, focusTrigger, topProductIds 
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const handleSelect = useCallback((producto: Producto) => {
-    onSelectProduct(producto);
+  const handleSelect = useCallback((producto: Producto): boolean | "pendiente" | void => {
+    const resultado = onSelectProduct(producto);
     setSearchTerm("");
     setShowResults(false);
     setScanMsg("");
@@ -111,6 +111,7 @@ export function ProductSearchBar({ onSelectProduct, focusTrigger, topProductIds 
       input?.focus();
       input?.select();
     }, 0);
+    return resultado;
   }, [onSelectProduct]);
 
   // FASE 29: productos de acceso rápido (top vendidos)
@@ -122,10 +123,10 @@ export function ProductSearchBar({ onSelectProduct, focusTrigger, topProductIds 
 
   // Cuando se escanea un código de barras (cámara, QR Bridge o escáner físico)
   // Usa productosRef para evitar stale-closure en listeners globales
-  const handleBarcodeScan = useCallback((codigo: string) => {
+  const handleBarcodeScan = useCallback((codigo: string): ResultadoEscaneo => {
     setScanMsg("");
     const term = codigo.toLowerCase().trim();
-    if (!term) return;
+    if (!term) return "no_encontrado";
 
     const lista = productosRef.current;
     const matches = lista.filter(
@@ -138,11 +139,14 @@ export function ProductSearchBar({ onSelectProduct, focusTrigger, topProductIds 
     if (matches.length === 1) {
       // Coincidencia exacta única → agregar directamente al carrito
       setShowScanner(false);
-      handleSelect(matches[0]);
+      const resultado = handleSelect(matches[0]);
+      if (resultado === "pendiente") return "pendiente";
+      return resultado === false ? "no_agregado" : "agregado";
     } else if (matches.length > 1) {
-      // Varios resultados → mostrar dropdown
+      // Varios resultados → mostrar dropdown (no se agrega nada hasta que el cajero elija)
       setSearchTerm(codigo);
       setShowScanner(false);
+      return "varios";
     } else {
       // Sin coincidencia exacta por código, buscar por nombre/marca
       setSearchTerm(codigo);
@@ -156,6 +160,7 @@ export function ProductSearchBar({ onSelectProduct, focusTrigger, topProductIds 
       if (fuzzy.length === 0) {
         setScanMsg(`No se encontró producto con código: ${codigo}`);
       }
+      return "no_encontrado";
     }
   }, [handleSelect]);
 

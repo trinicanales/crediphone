@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -52,6 +52,8 @@ export function ModalAgregarAnticipo({
   });
 
   const [submitting, setSubmitting] = useState(false);
+  // Candado inmediato contra doble clic (el estado "submitting" tarda un render en activarse)
+  const enviandoRef = useRef(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -120,6 +122,9 @@ export function ModalAgregarAnticipo({
       return;
     }
 
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
+
     try {
       setSubmitting(true);
       setErrors({});
@@ -173,6 +178,7 @@ export function ModalAgregarAnticipo({
       });
     } finally {
       setSubmitting(false);
+      enviandoRef.current = false;
     }
   }
 

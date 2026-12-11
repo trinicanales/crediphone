@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { ProductSearchBar } from "@/components/pos/ProductSearchBar";
@@ -331,39 +331,51 @@ export default function POSPage() {
     }
   };
 
-  const handleSelectProduct = (producto: Producto) => {
+  // Referencia siempre actual del carrito. El escáner por celular entrega varios códigos seguidos
+  // y con funciones "viejas": leer el carrito de esta referencia evita que un código borre al anterior.
+  const cartRef = useRef<CartItem[]>(cartItems);
+  useEffect(() => { cartRef.current = cartItems; }, [cartItems]);
+  const aplicarCarrito = (nuevo: CartItem[]) => { cartRef.current = nuevo; setCartItems(nuevo); };
+
+  // Devuelve true solo si el producto de verdad quedó en el carrito
+  const handleSelectProduct = (producto: Producto): boolean => {
     if (producto.stock <= 0) {
       alert("Producto sin stock disponible");
-      return;
+      return false;
     }
 
+    const actual = cartRef.current;
     // Buscar si ya está en el carrito
-    const existingIndex = cartItems.findIndex(
+    const existingIndex = actual.findIndex(
       (item) => !item.esServicio && item.producto?.id === producto.id
     );
 
     if (existingIndex >= 0) {
       // Incrementar cantidad si hay stock
-      const newItems = [...cartItems];
-      if (newItems[existingIndex].cantidad < producto.stock) {
-        newItems[existingIndex].cantidad += 1;
-        newItems[existingIndex].subtotal =
-          newItems[existingIndex].cantidad * newItems[existingIndex].precioUnitario;
-        setCartItems(newItems);
-      } else {
-        alert("No hay más stock disponible de este producto");
+      if (actual[existingIndex].cantidad < producto.stock) {
+        aplicarCarrito(
+          actual.map((item, i) =>
+            i === existingIndex
+              ? { ...item, cantidad: item.cantidad + 1, subtotal: (item.cantidad + 1) * item.precioUnitario }
+              : item
+          )
+        );
+        return true;
       }
-    } else {
-      // Agregar nuevo item de producto
-      const newItem: CartItem = {
-        producto,
-        esServicio: false,
-        cantidad: 1,
-        precioUnitario: producto.precio,
-        subtotal: producto.precio,
-      };
-      setCartItems([...cartItems, newItem]);
+      alert("No hay más stock disponible de este producto");
+      return false;
     }
+
+    // Agregar nuevo item de producto
+    const newItem: CartItem = {
+      producto,
+      esServicio: false,
+      cantidad: 1,
+      precioUnitario: producto.precio,
+      subtotal: producto.precio,
+    };
+    aplicarCarrito([...actual, newItem]);
+    return true;
   };
 
   // Obtiene la clave única del slot del carrito (compatible con productos y servicios)
@@ -784,16 +796,17 @@ export default function POSPage() {
 
   // FASE 30: Al seleccionar producto, verificar si es equipo serializado con IMEI
   // I5 fix: se activa por esSerializado o por tipo equipo — independiente de si ya tiene IMEI
-  const handleSelectProductoConImei = (producto: Producto) => {
+  // true = quedó en el carrito · "pendiente" = falta capturar el IMEI · false = no se pudo agregar
+  const handleSelectProductoConImei = (producto: Producto): boolean | "pendiente" => {
     const esSerializado = producto.esSerializado === true ||
       producto.tipo === "equipo_nuevo" || producto.tipo === "equipo_usado";
     if (esSerializado) {
       setImeiProductoPendiente(producto);
       setImeiInput(producto.imei ?? "");
       setShowImeiModal(true);
-    } else {
-      handleSelectProduct(producto);
+      return "pendiente";
     }
+    return handleSelectProduct(producto);
   };
 
   // FASE 30: Confirmar IMEI y agregar al carrito

@@ -47,6 +47,26 @@ export async function ejecutarEfectosEntrega(
   const { ordenId, folio, distribuidorId, clienteId, precioTotal, sesionCajaId, userId } = params;
   const supabase = createAdminClient();
 
+  // 0. Al entregar: (a) las solicitudes de cambio de precio abiertas ya no tienen sentido → se cierran;
+  //    (b) el enlace de seguimiento no debe vencer antes que la garantía (máx. 90 días + margen).
+  try {
+    const ahoraISO = new Date().toISOString();
+    await supabase
+      .from("solicitudes_cambio_precio")
+      .update({ estado: "cerrado", revisado_at: ahoraISO })
+      .eq("orden_id", ordenId)
+      .eq("estado", "pendiente");
+
+    const minimoVence = new Date(Date.now() + 120 * 86_400_000).toISOString();
+    await supabase
+      .from("tracking_tokens")
+      .update({ expires_at: minimoVence })
+      .eq("orden_id", ordenId)
+      .lt("expires_at", minimoVence);
+  } catch (e) {
+    console.error("[entrega] No se pudo cerrar solicitudes de precio / alargar enlace (no bloquea):", e);
+  }
+
   // 1. Calcular costos de piezas para ingreso neto
   const { data: pedidosPieza } = await supabase
     .from("pedidos_pieza_reparacion")

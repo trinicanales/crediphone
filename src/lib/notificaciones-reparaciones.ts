@@ -320,7 +320,7 @@ async function crearTrackingToken(
     const crypto = await import("crypto");
     const token = crypto.randomBytes(32).toString("hex"); // 64 chars hex
     const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 30); // 30 días
+    expiresAt.setDate(expiresAt.getDate() + 180); // 180 días: reparación + garantía
 
     const { error } = await supabase.from("tracking_tokens").insert({
       orden_id: ordenId,

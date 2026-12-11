@@ -11,6 +11,7 @@ import {
   agregarPiezaReparacion,
 } from "@/lib/db/reparaciones";
 import { getAuthContext } from "@/lib/auth/server";
+import { asegurarTrackingToken } from "@/lib/reparaciones/tracking-token";
 import { notificarResponsablesKassa } from "@/lib/db/notificaciones";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { guardarVersionPDF } from "@/lib/pdf/versiones-pdf";
@@ -194,6 +195,9 @@ export async function POST(request: Request) {
       filterDistribuidorId,               // ← distribuidor del usuario
       body.folioPreReservado || null      // ← folio pre-reservado si viene del modal
     );
+
+    // Enlace de seguimiento completo desde que se crea la orden (antes solo nacía al pasar a "presupuesto")
+    await asegurarTrackingToken(nuevaOrden.id);
 
     // ── RESERVAR PIEZAS DEL INVENTARIO ─────────────────────────────────
     // Si el formulario incluyó piezas de cotización con productoId,

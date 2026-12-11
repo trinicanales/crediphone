@@ -56,8 +56,9 @@ function ModalCobrarEntregar({
   const [tipoPantalla, setTipoPantalla] = useState<TipoPantalla | "">(() => orden.tipoPantalla ?? sugerirTipoPantalla(datosPantalla) ?? "");
   const [error, setError] = useState<string | null>(null);
 
+  // Anticipos vigentes = pendientes + ya aplicados (al entregar pasan a "aplicado": siguen contando como pagados)
   const totalAnticipos = anticipos
-    .filter((a) => a.estado === "pendiente")
+    .filter((a) => a.estado === "pendiente" || a.estado === "aplicado")
     .reduce((sum, a) => sum + a.monto, 0);
 
   const costoTotal = orden.presupuestoTotal || 0;
@@ -121,7 +122,7 @@ function ModalCobrarEntregar({
                 {MXN(costoTotal)}
               </span>
             </div>
-            {anticipos.filter((a) => a.estado === "pendiente").map((a) => (
+            {anticipos.filter((a) => a.estado === "pendiente" || a.estado === "aplicado").map((a) => (
               <div key={a.id} className="flex justify-between px-4 py-3">
                 <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
                   Anticipo {new Date(a.fechaAnticipo).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })} ({METODO_LABELS[a.tipoPago] || a.tipoPago})
@@ -342,7 +343,7 @@ export function AnticipoCajaPanel({ orden, onOrdenUpdated }: AnticipoCajaPanelPr
   // Total a devolver = anticipos pendientes + aplicados (el backend marca ambos como 'devuelto')
   const totalAnticiposDevolvibles = totalAnticiposPendientes + totalAnticiposAplicados;
   const costoTotal = orden.presupuestoTotal || 0;
-  const saldoPendiente = Math.max(0, costoTotal - totalAnticiposPendientes);
+  const saldoPendiente = Math.max(0, costoTotal - totalAnticiposPendientes - totalAnticiposAplicados);
 
   const ESTADOS_ENTREGABLES = ["listo_entrega", "completado", "aprobado", "en_reparacion"];
   const puedeCobrarEntregar = ESTADOS_ENTREGABLES.includes(orden.estado) && costoTotal > 0;

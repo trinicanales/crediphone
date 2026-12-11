@@ -18,7 +18,7 @@ import { X, Smartphone, CheckCircle, Zap, RefreshCw, Link } from "lucide-react";
 
 interface MobileScannerQRProps {
   /** Callback con cada código que llega del celular */
-  onCodigoRecibido: (codigo: string) => void;
+  onCodigoRecibido: (codigo: string) => ResultadoEscaneo | void;
   onClose: () => void;
 }
 
@@ -28,11 +28,18 @@ interface ScanSession {
   expiresAt: string;
 }
 
+/** Qué pasó realmente con un código escaneado */
+export type ResultadoEscaneo = "agregado" | "pendiente" | "no_agregado" | "no_encontrado" | "varios";
+
 export function MobileScannerQR({ onCodigoRecibido, onClose }: MobileScannerQRProps) {
+  // Siempre la versión más reciente de la función (el polling vive muchos renders y la vería "vieja")
+  const onCodigoRef = useRef(onCodigoRecibido);
+  useEffect(() => { onCodigoRef.current = onCodigoRecibido; }, [onCodigoRecibido]);
+
   const [session, setSession] = useState<ScanSession | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
-  const [codigosRecibidos, setCodigosRecibidos] = useState<string[]>([]);
+  const [codigosRecibidos, setCodigosRecibidos] = useState<{ codigo: string; resultado: ResultadoEscaneo }[]>([]);
   const [ultimoCodigo, setUltimoCodigo]       = useState<string | null>(null);
   const [sessionActiva, setSessionActiva]     = useState(true);
   const [copied, setCopied] = useState(false);
@@ -82,9 +89,14 @@ export function MobileScannerQR({ onCodigoRecibido, onClose }: MobileScannerQRPr
           lastIndexRef.current = codigos.length;
           for (const codigo of nuevos) {
             if (!codigosProcesados.current.has(codigo + "-" + lastIndexRef.current)) {
-              onCodigoRecibido(codigo);
+              let resultado: ResultadoEscaneo = "no_agregado";
+              try {
+                resultado = onCodigoRef.current(codigo) ?? "agregado";
+              } catch {
+                resultado = "no_agregado";
+              }
               setUltimoCodigo(codigo);
-              setCodigosRecibidos((prev) => [...prev, codigo]);
+              setCodigosRecibidos((prev) => [...prev, { codigo, resultado }]);
             }
           }
         }
@@ -289,17 +301,38 @@ export function MobileScannerQR({ onCodigoRecibido, onClose }: MobileScannerQRPr
               )}
 
               {/* Contador de escaneados */}
-              {codigosRecibidos.length > 0 && (
-                <div
-                  className="flex items-center gap-2 rounded-xl px-3 py-2"
-                  style={{ background: "var(--color-accent-light)" }}
-                >
-                  <Zap className="w-4 h-4" style={{ color: "var(--color-accent)" }} />
-                  <span className="text-sm" style={{ color: "var(--color-accent)" }}>
-                    {codigosRecibidos.length} producto{codigosRecibidos.length !== 1 ? "s" : ""} agregado{codigosRecibidos.length !== 1 ? "s" : ""} al carrito
-                  </span>
-                </div>
-              )}
+              {codigosRecibidos.length > 0 && (() => {
+                const agregados = codigosRecibidos.filter((c) => c.resultado === "agregado").length;
+                const pendientes = codigosRecibidos.filter((c) => c.resultado === "pendiente").length;
+                const fallidos = codigosRecibidos.filter((c) => c.resultado === "no_encontrado" || c.resultado === "no_agregado" || c.resultado === "varios");
+                return (
+                  <div className="space-y-2">
+                    {agregados > 0 && (
+                      <div className="flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: "var(--color-accent-light)" }}>
+                        <Zap className="w-4 h-4" style={{ color: "var(--color-accent)" }} />
+                        <span className="text-sm" style={{ color: "var(--color-accent)" }}>
+                          {agregados} producto{agregados !== 1 ? "s" : ""} agregado{agregados !== 1 ? "s" : ""} al carrito
+                        </span>
+                      </div>
+                    )}
+                    {pendientes > 0 && (
+                      <div className="rounded-xl px-3 py-2 text-sm" style={{ background: "var(--color-warning-bg)", color: "var(--color-warning-text)" }}>
+                        {pendientes} equipo{pendientes !== 1 ? "s" : ""} esperando que captures el IMEI en la computadora
+                      </div>
+                    )}
+                    {fallidos.length > 0 && (
+                      <div className="rounded-xl px-3 py-2 text-sm" style={{ background: "var(--color-danger-bg)", color: "var(--color-danger-text)" }}>
+                        <p className="font-semibold">No se agregaron {fallidos.length}:</p>
+                        {fallidos.map((c, i) => (
+                          <p key={i} className="font-mono text-xs">
+                            {c.codigo} — {c.resultado === "no_encontrado" ? "no existe en el catálogo" : c.resultado === "varios" ? "coincide con varios productos" : "sin existencia"}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </>
           ) : null}
         </div>

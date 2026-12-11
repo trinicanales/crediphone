@@ -54,6 +54,8 @@ interface OrdenTracking {
   esGarantia: boolean;
   totalAnticipos?: number;
   saldoPendiente?: number;
+  fechaEntrega?: string | null;
+  garantia?: { dias: number; fechaInicio?: string; fechaVencimiento?: string; estado?: string } | null;
   checklistApertura?: string | null;
   // C8: snapshot inmutable de la cotización original
   snapshotCotizacionInicial?: PiezaCotizacion[] | null;
@@ -2060,6 +2062,18 @@ export default function TrackingPublicoPage() {
               <InfoRow
                 label="Completado"
                 value={formatFecha(orden.fechaCompletado)}
+              />
+            )}
+            {orden.fechaEntrega && (
+              <InfoRow
+                label="Entregado"
+                value={formatFecha(new Date(orden.fechaEntrega))}
+              />
+            )}
+            {orden.garantia && (
+              <InfoRow
+                label="Garantía"
+                value={`${orden.garantia.dias} días${orden.garantia.fechaVencimiento ? ` — hasta ${formatFecha(new Date(orden.garantia.fechaVencimiento))}` : ""}`}
               />
             )}
           </div>
