@@ -11,6 +11,7 @@ import { ConfigProvider, useConfig } from "@/components/ConfigProvider";
 import { DistribuidorProvider } from "@/components/DistribuidorProvider";
 import { useNotificacionesRealtime } from "@/hooks/useNotificacionesRealtime";
 import { MobileBottomNav } from "./MobileBottomNav";
+import { ComprobanteHost } from "@/components/print/ComprobanteHost";
 
 // ── Etiquetas de rutas para el breadcrumb ────────────────────────────────────
 
@@ -78,6 +79,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <ConfigProvider>
         <DistribuidorProvider>
           <DashboardShellInner>{children}</DashboardShellInner>
+          <ComprobanteHost />
         </DistribuidorProvider>
       </ConfigProvider>
     </AuthProvider>

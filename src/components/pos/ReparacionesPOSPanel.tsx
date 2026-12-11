@@ -6,8 +6,8 @@ import {
 } from "lucide-react";
 import type { OrdenReparacionDetallada, TipoPago } from "@/types";
 import { OrdenDrawer } from "@/components/reparaciones/drawer/OrdenDrawer";
-import { ComprobantePagoModal } from "@/components/print/ComprobantePagoModal";
-import type { DatosComprobante } from "@/lib/print/comprobante";
+import { mostrarComprobante } from "@/lib/print/mostrar-comprobante";
+import { GARANTIA_DIAS_ENTREGA } from "@/lib/print/comprobante";
 
 interface OrdenListaCobro {
   ordenId: string;
@@ -166,9 +166,11 @@ interface ModalCobroSaldoProps {
   onCancel: () => void;
   ordenFolio: string;
   saldoPendiente: number;
+  /** true: al cobrar también se entrega el equipo */
+  entrega: boolean;
 }
 
-function ModalCobroSaldo({ onConfirm, onCancel, ordenFolio, saldoPendiente }: ModalCobroSaldoProps) {
+function ModalCobroSaldo({ onConfirm, onCancel, ordenFolio, saldoPendiente, entrega }: ModalCobroSaldoProps) {
   const [metodoPago, setMetodoPago] = useState<TipoPago>("efectivo");
 
   return (
@@ -186,10 +188,15 @@ function ModalCobroSaldo({ onConfirm, onCancel, ordenFolio, saldoPendiente }: Mo
       >
         <div>
           <h3 className="text-base font-semibold" style={{ color: "var(--color-text-primary)" }}>
-            Cobrar Saldo Completo
+            {entrega ? "Cobrar saldo y entregar equipo" : "Cobrar saldo completo"}
           </h3>
           <p className="text-sm mt-0.5" style={{ color: "var(--color-text-muted)" }}>
             Orden {ordenFolio}
+          </p>
+          <p className="text-xs mt-1" style={{ color: "var(--color-text-secondary)" }}>
+            {entrega
+              ? "Al confirmar se registra el pago y la orden queda como entregada."
+              : "La orden aún no está lista: se registra el pago y el equipo se queda en la tienda."}
           </p>
         </div>
 
@@ -252,7 +259,7 @@ function ModalCobroSaldo({ onConfirm, onCancel, ordenFolio, saldoPendiente }: Mo
               color: "#fff",
             }}
           >
-            Cobrar
+            {entrega ? "Cobrar y entregar" : "Cobrar"}
           </button>
         </div>
       </div>
@@ -476,7 +483,6 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
   // Modales
   const [showModalAnticipo, setShowModalAnticipo] = useState(false);
   const [showModalCobroSaldo, setShowModalCobroSaldo] = useState(false);
-  const [comprobante, setComprobante] = useState<Omit<DatosComprobante, "empresaNombre"> | null>(null);
   const [showModalCancelar, setShowModalCancelar] = useState(false);
   const [procesandoCobroSaldo, setProcesandoCobroSaldo] = useState(false);
   const [procesandoAnticipo, setProcesandoAnticipo] = useState(false);
@@ -530,6 +536,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
   const ESTADOS_ENTREGABLES_POS = ["listo_entrega", "completado", "aprobado", "en_reparacion"];
   const saldoPendiente = orden ? ((orden.presupuestoTotal ?? orden.costoTotal) - totalAnticipos) : 0;
   const hayDeuda = saldoPendiente > 0;
+  const seEntregaAlCobrar = !!orden && ESTADOS_ENTREGABLES_POS.includes(orden.estado);
 
   const handleRegistrarAnticipo = async (monto: number, metodoPago: TipoPago) => {
     if (!orden) return;
@@ -555,7 +562,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
 
       // Comprobante del anticipo (ticket térmico o WhatsApp)
       const antId: string = String(data.data?.anticipoId ?? "");
-      setComprobante({
+      mostrarComprobante({
         tipo: "anticipo",
         folioRecibo: antId ? `ANT-${antId.replace(/-/g, "").slice(0, 8).toUpperCase()}` : `ANT-${Date.now().toString(36).toUpperCase()}`,
         folioReferencia: orden.folio,
@@ -591,7 +598,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ordenId: orden.id,
-          tipo: "saldo_final",
+          tipo: seEntregaAlCobrar ? "saldo_final" : "anticipo",
           monto: saldoPendiente,
           metodoPago,
         }),
@@ -604,8 +611,8 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
       }
 
       // Comprobante del pago final (ticket térmico o WhatsApp)
-      setComprobante({
-        tipo: "saldo_final",
+      mostrarComprobante({
+        tipo: seEntregaAlCobrar ? "saldo_final" : "anticipo",
         folioRecibo: `PAG-${String(data.data?.anticipoId ?? orden.folio).replace(/[^A-Z0-9]/gi, "").slice(-8).toUpperCase()}`,
         folioReferencia: orden.folio,
         fecha: new Date(),
@@ -616,10 +623,19 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
         total: orden.presupuestoTotal ?? orden.costoTotal ?? 0,
         saldoRestante: 0,
         metodoPago,
+        ...(seEntregaAlCobrar
+          ? { anticipoPagado: totalAnticipos, servicio: orden.problemaReportado, garantiaDias: GARANTIA_DIAS_ENTREGA }
+          : {}),
       });
 
       // Actualizar estado
-      setMensajeExito("✅ Saldo cobrado. Orden marcada como entregada.");
+      setMensajeExito(
+        !seEntregaAlCobrar
+          ? "✅ Saldo cobrado. El equipo se entrega cuando la orden esté lista."
+          : data.data?.entregado
+            ? "✅ Saldo cobrado. Orden marcada como entregada."
+            : "⚠️ Saldo cobrado, pero la orden NO quedó como entregada. Revísala en Reparaciones."
+      );
       setShowModalCobroSaldo(false);
       setOrden(null);
       setTotalAnticipos(0);
@@ -653,6 +669,22 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
         setError(data.error ?? "Error al entregar equipo");
         return;
       }
+      mostrarComprobante({
+        tipo: "saldo_final",
+        folioRecibo: `ENT-${orden.folio.replace(/[^A-Z0-9]/gi, "").slice(-8).toUpperCase()}`,
+        folioReferencia: orden.folio,
+        fecha: new Date(),
+        clienteNombre: [orden.clienteNombre, orden.clienteApellido].filter(Boolean).join(" ") || "Cliente",
+        clienteTelefono: orden.clienteTelefono,
+        descripcion: [orden.marcaDispositivo, orden.modeloDispositivo].filter(Boolean).join(" "),
+        servicio: orden.problemaReportado,
+        monto: 0,
+        total: orden.presupuestoTotal ?? orden.costoTotal ?? 0,
+        anticipoPagado: totalAnticipos,
+        saldoRestante: 0,
+        metodoPago: "efectivo",
+        garantiaDias: GARANTIA_DIAS_ENTREGA,
+      });
       setMensajeExito("✅ Equipo entregado exitosamente.");
       setOrden(null);
       setTotalAnticipos(0);
@@ -899,7 +931,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
                         color: "#fff",
                       }}
                     >
-                      Cobrar saldo
+                      {seEntregaAlCobrar ? "Cobrar saldo y entregar" : "Cobrar saldo"}
                     </button>
                   ) : ESTADOS_ENTREGABLES_POS.includes(orden.estado) ? (
                     <button
@@ -1090,6 +1122,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
           ordenFolio={orden.folio}
           saldoPendiente={saldoPendiente}
           onConfirm={handleCobroSaldoFinal}
+          entrega={seEntregaAlCobrar}
           onCancel={() => setShowModalCobroSaldo(false)}
         />
       )}
@@ -1102,10 +1135,6 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
           onConfirm={handleCancelarReparacion}
           onCancel={() => setShowModalCancelar(false)}
         />
-      )}
-
-      {comprobante && (
-        <ComprobantePagoModal isOpen onClose={() => setComprobante(null)} datos={comprobante} />
       )}
 
       {/* Drawer completo de la orden desde POS */}

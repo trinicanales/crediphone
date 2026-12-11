@@ -520,7 +520,7 @@ export function buildTicketEntrega(
 
   cmds.push(EscPos.divider('-', W));
   cmds.push(EscPos.bold(true));
-  cmds.push(EscPos.text('Trabajo realizado:'));
+  cmds.push(EscPos.text('Servicio:'));
   cmds.push(EscPos.bold(false));
   for (const line of wordWrap(data.trabajoRealizado, W)) {
     cmds.push(EscPos.text(line));
@@ -531,7 +531,7 @@ export function buildTicketEntrega(
   if (data.anticipoPagado) cmds.push(EscPos.row('Anticipo pagado:', fmt(data.anticipoPagado), W));
   if (data.saldoFinal !== undefined) {
     cmds.push(EscPos.bold(true));
-    cmds.push(EscPos.row('SALDO A PAGAR:', fmt(data.saldoFinal), W));
+    cmds.push(EscPos.row('SALDO COBRADO:', fmt(data.saldoFinal), W));
     cmds.push(EscPos.bold(false));
   }
   if (data.metodoPago) cmds.push(EscPos.row('Forma de pago:', metodoPagoLabel(data.metodoPago), W));

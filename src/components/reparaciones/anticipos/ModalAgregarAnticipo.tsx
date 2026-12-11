@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { TipoPago, DesglosePagoMixto } from "@/types";
 import { DollarSign, AlertCircle, ArrowRightLeft, BanknoteIcon } from "lucide-react";
-import { ComprobantePagoModal } from "@/components/print/ComprobantePagoModal";
-import type { DatosComprobante } from "@/lib/print/comprobante";
+import { mostrarComprobante } from "@/lib/print/mostrar-comprobante";
 
 interface ModalAgregarAnticipoProps {
   isOpen: boolean;
@@ -40,7 +39,6 @@ export function ModalAgregarAnticipo({
   totalOrden = 0,
   enlaceSeguimiento,
 }: ModalAgregarAnticipoProps) {
-  const [comprobante, setComprobante] = useState<Omit<DatosComprobante, "empresaNombre"> | null>(null);
   const [monto, setMonto] = useState<number>(0);
   const [tipoPago, setTipoPago] = useState<TipoPago>("efectivo");
   const [referenciaPago, setReferenciaPago] = useState("");
@@ -65,7 +63,6 @@ export function ModalAgregarAnticipo({
       setNotas("");
       setDesgloseMixto({ efectivo: 0, transferencia: 0, tarjeta: 0 });
       setErrors({});
-      setComprobante(null);
     }
   }, [isOpen]);
 
@@ -151,7 +148,7 @@ export function ModalAgregarAnticipo({
 
       // Comprobante para el cliente (ticket térmico o WhatsApp)
       const anticipoId: string = String(result.data?.id ?? "");
-      setComprobante({
+      mostrarComprobante({
         tipo: "anticipo",
         folioRecibo: anticipoId ? `ANT-${anticipoId.replace(/-/g, "").slice(0, 8).toUpperCase()}` : `ANT-${Date.now().toString(36).toUpperCase()}`,
         folioReferencia: ordenFolio,
@@ -167,6 +164,7 @@ export function ModalAgregarAnticipo({
         pendienteConfirmacion: Boolean(result.requiereConfirmacion),
         enlaceSeguimiento,
       });
+      onClose();
     } catch (error) {
       console.error("Error al agregar anticipo:", error);
       setErrors({
@@ -176,16 +174,6 @@ export function ModalAgregarAnticipo({
     } finally {
       setSubmitting(false);
     }
-  }
-
-  if (comprobante) {
-    return (
-      <ComprobantePagoModal
-        isOpen={isOpen}
-        onClose={() => { setComprobante(null); onClose(); }}
-        datos={comprobante}
-      />
-    );
   }
 
   return (

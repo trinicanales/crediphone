@@ -28,7 +28,14 @@ export interface DatosComprobante {
   /** Enlace de seguimiento del cliente (solo reparaciones, si existe) */
   enlaceSeguimiento?: string | null;
   empresaNombre: string;
+  /** Solo entrega (saldo_final): lo pagado antes, el servicio y la garantía */
+  anticipoPagado?: number;
+  servicio?: string;
+  garantiaDias?: number;
 }
+
+/** Días de garantía que registra el sistema al entregar (lib/reparaciones/entrega.ts). */
+export const GARANTIA_DIAS_ENTREGA = 90;
 
 const MX = (n: number) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 }).format(n);
@@ -43,19 +50,18 @@ const METODOS: Record<string, string> = {
 
 /** Mensaje de texto para el cliente (WhatsApp). */
 export function mensajeComprobante(d: DatosComprobante): string {
+  if (d.tipo === "saldo_final") return mensajeEntrega(d);
   const fecha = new Date(d.fecha).toLocaleString("es-MX", {
     day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
   });
-  const titulo = d.tipo === "anticipo" ? "COMPROBANTE DE ANTICIPO" : d.tipo === "saldo_final" ? "COMPROBANTE DE PAGO FINAL" : "COMPROBANTE DE PAGO";
+  const titulo = d.tipo === "anticipo" ? "COMPROBANTE DE ANTICIPO" : "COMPROBANTE DE PAGO";
   const refLabel = d.tipo === "abono_credito" ? "Crédito" : "Orden";
 
   const lineas = [
     `*${d.empresaNombre}*`,
     `*${titulo}*`,
     "",
-    d.tipo === "saldo_final"
-      ? `Hola ${d.clienteNombre} 👋 recibimos tu pago final y entregamos tu equipo ✅`
-      : `Hola ${d.clienteNombre} 👋 recibimos tu pago:`,
+    `Hola ${d.clienteNombre} 👋 recibimos tu pago:`,
     "",
     `Recibo: ${d.folioRecibo}`,
     `${refLabel}: ${d.folioReferencia}`,
@@ -70,7 +76,34 @@ export function mensajeComprobante(d: DatosComprobante): string {
     d.recibidoPor ? `Te atendió: ${d.recibidoPor}` : null,
     d.enlaceSeguimiento ? `\nSigue tu equipo aquí: ${d.enlaceSeguimiento}` : null,
     "",
-    d.tipo === "saldo_final" && d.total > 0 && d.saldoRestante === 0 ? "✔ Servicio pagado en su totalidad." : null,
+    "Guarda este mensaje como comprobante. ¡Gracias!",
+  ];
+  return lineas.filter((l): l is string => l !== null).join("\n");
+}
+
+function mensajeEntrega(d: DatosComprobante): string {
+  const fecha = new Date(d.fecha).toLocaleString("es-MX", {
+    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+  const lineas = [
+    `*${d.empresaNombre}*`,
+    "*COMPROBANTE DE ENTREGA*",
+    "",
+    `Hola ${d.clienteNombre} 👋 te entregamos tu equipo ✅`,
+    "",
+    `Recibo: ${d.folioRecibo}`,
+    `Orden: ${d.folioReferencia}`,
+    d.descripcion ? `Equipo: ${d.descripcion}` : null,
+    d.servicio ? `Servicio: ${d.servicio}` : null,
+    `Fecha: ${fecha}`,
+    "",
+    d.total > 0 ? `Total del servicio: ${MX(d.total)}` : null,
+    d.anticipoPagado ? `Anticipos: ${MX(d.anticipoPagado)}` : null,
+    d.monto > 0
+      ? `*Saldo cobrado hoy: ${MX(d.monto)}* (${METODOS[d.metodoPago] ?? d.metodoPago})`
+      : "*Pagado con anticipo*",
+    d.garantiaDias ? `\nGarantía del servicio: ${d.garantiaDias} días` : null,
+    "",
     "Guarda este mensaje como comprobante. ¡Gracias!",
   ];
   return lineas.filter((l): l is string => l !== null).join("\n");
@@ -91,16 +124,19 @@ export function ticketHtmlComprobante(d: DatosComprobante): string {
   const fecha = new Date(d.fecha).toLocaleString("es-MX");
   const refLabel = d.tipo === "abono_credito" ? "Crédito" : "Orden";
   const fila = (a: string, b: string) => `<div class="r"><span>${esc(a)}</span><span>${esc(b)}</span></div>`;
+  const esEntrega = d.tipo === "saldo_final";
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(d.folioRecibo)}</title>
 <style>@page{size:58mm auto;margin:2mm}body{font-family:monospace;font-size:11px;width:54mm;margin:0 auto;color:#000}
 h1{font-size:13px;text-align:center;margin:4px 0}.c{text-align:center}.r{display:flex;justify-content:space-between;gap:6px}
 .b{font-weight:bold;font-size:14px}hr{border:0;border-top:1px dashed #000;margin:5px 0}</style></head><body>
-<h1>${esc(d.empresaNombre)}</h1><div class="c b">${d.tipo === "anticipo" ? "COMPROBANTE DE ANTICIPO" : d.tipo === "saldo_final" ? "COMPROBANTE DE PAGO FINAL" : "COMPROBANTE DE PAGO"}</div><hr>
+<h1>${esc(d.empresaNombre)}</h1><div class="c b">${d.tipo === "anticipo" ? "COMPROBANTE DE ANTICIPO" : esEntrega ? "ENTREGA DE EQUIPO" : "COMPROBANTE DE PAGO"}</div><hr>
 ${fila("Recibo:", d.folioRecibo)}${fila(refLabel + ":", d.folioReferencia)}${fila("Fecha:", fecha)}${fila("Cliente:", d.clienteNombre)}
-${d.descripcion ? fila("Equipo:", d.descripcion) : ""}<hr>
-<div class="r b"><span>MONTO:</span><span>${esc(MX(d.monto))}</span></div>
-${d.total > 0 ? fila("Total:", MX(d.total)) + fila("Saldo restante:", MX(d.saldoRestante)) : ""}<hr>
+${d.descripcion ? fila("Equipo:", d.descripcion) : ""}${d.servicio ? `<div>Servicio: ${esc(d.servicio)}</div>` : ""}<hr>
+${esEntrega
+  ? `${d.total > 0 ? fila("Total servicio:", MX(d.total)) : ""}${d.anticipoPagado ? fila("Anticipos:", MX(d.anticipoPagado)) : ""}<div class="r b"><span>SALDO COBRADO:</span><span>${esc(MX(d.monto))}</span></div>`
+  : `<div class="r b"><span>MONTO:</span><span>${esc(MX(d.monto))}</span></div>${d.total > 0 ? fila("Total:", MX(d.total)) + fila("Saldo restante:", MX(d.saldoRestante)) : ""}`}<hr>
 ${fila("Método:", METODOS[d.metodoPago] ?? d.metodoPago)}${d.referencia ? fila("Ref:", d.referencia) : ""}${d.recibidoPor ? fila("Recibió:", d.recibidoPor) : ""}
 ${d.pendienteConfirmacion ? '<div class="c b">PENDIENTE DE CONFIRMAR EN BANCO</div>' : ""}
+${d.garantiaDias ? `<div class="c b">Garantía: ${d.garantiaDias} días</div>` : ""}
 <hr><div class="c">Conserva este comprobante</div></body></html>`;
 }

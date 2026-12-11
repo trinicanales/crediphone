@@ -22,8 +22,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import type { Credito, Pago, Cliente } from "@/types";
-import { ComprobantePagoModal } from "@/components/print/ComprobantePagoModal";
-import type { DatosComprobante } from "@/lib/print/comprobante";
+import { mostrarComprobante } from "@/lib/print/mostrar-comprobante";
 
 // ─── Helpers ───────────────────────────────────────────────────
 function fmt(n: number) {
@@ -229,7 +228,6 @@ export default function CreditoDetallePage() {
   const [cliente, setCliente] = useState<Cliente | null>(null);
   const [pagos, setPagos] = useState<Pago[]>([]);
   const [totalPagado, setTotalPagado] = useState(0);
-  const [comprobante, setComprobante] = useState<Omit<DatosComprobante, "empresaNombre"> | null>(null);
   const [saldoPendiente, setSaldoPendiente] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -341,7 +339,7 @@ export default function CreditoDetallePage() {
 
       // Comprobante para el cliente (ticket térmico o WhatsApp)
       const pagoId: string = String(data.data?.id ?? "");
-      setComprobante({
+      mostrarComprobante({
         tipo: "abono_credito",
         folioRecibo: pagoId ? `PAG-${pagoId.replace(/-/g, "").slice(0, 8).toUpperCase()}` : `PAG-${Date.now().toString(36).toUpperCase()}`,
         folioReferencia: credito.folio || credito.id.slice(0, 8).toUpperCase(),
@@ -843,10 +841,6 @@ export default function CreditoDetallePage() {
       )}
 
       {/* ── Modal: Registrar Pago ─────────────────────────────── */}
-      {comprobante && (
-        <ComprobantePagoModal isOpen onClose={() => setComprobante(null)} datos={comprobante} />
-      )}
-
       <Modal isOpen={modalPago} onClose={() => setModalPago(false)} title="Registrar Pago">
         <form onSubmit={registrarPago} className="space-y-4">
           {errorPago && (

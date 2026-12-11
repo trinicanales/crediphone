@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { ThermalPrinterButton } from "@/components/print/ThermalPrinterButton";
 import { useConfig } from "@/components/ConfigProvider";
-import { buildTicketAnticipo, buildTicketPagoCredito } from "@/lib/print/ticket-thermal";
+import { buildTicketAnticipo, buildTicketEntrega, buildTicketPagoCredito } from "@/lib/print/ticket-thermal";
 import {
   mensajeComprobante,
   linkWhatsAppComprobante,
@@ -43,7 +43,25 @@ export function ComprobantePagoModal({ isOpen, onClose, datos }: ComprobantePago
         direccion: config?.direccionEmpresa || undefined,
         telefono: config?.telefonoEmpresa || undefined,
       };
-      if (completo.tipo === "anticipo" || completo.tipo === "saldo_final") {
+      if (completo.tipo === "saldo_final") {
+        return buildTicketEntrega(
+          {
+            folio: completo.folioReferencia,
+            fechaEntrega: completo.fecha,
+            clienteNombre: completo.clienteNombre,
+            equipo: completo.descripcion ?? "",
+            trabajoRealizado: completo.servicio || "Servicio de reparación",
+            totalServicio: completo.total,
+            anticipoPagado: completo.anticipoPagado,
+            saldoFinal: completo.monto,
+            metodoPago: completo.monto > 0 ? completo.metodoPago : undefined,
+            garantiaDias: completo.garantiaDias,
+          },
+          empresa,
+          58
+        );
+      }
+      if (completo.tipo === "anticipo") {
         return buildTicketAnticipo(
           {
             folioRecibo: completo.folioRecibo,
@@ -58,7 +76,6 @@ export function ComprobantePagoModal({ isOpen, onClose, datos }: ComprobantePago
             referencia: completo.referencia,
             recibidoPor: completo.recibidoPor,
             pendienteConfirmacion: completo.pendienteConfirmacion,
-            titulo: completo.tipo === "saldo_final" ? "COMPROBANTE DE PAGO FINAL" : undefined,
           },
           empresa,
           58
@@ -104,7 +121,7 @@ export function ComprobantePagoModal({ isOpen, onClose, datos }: ComprobantePago
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={completo.tipo === "anticipo" ? "Anticipo registrado" : completo.tipo === "saldo_final" ? "Pago final y entrega registrados" : "Pago registrado"}>
+    <Modal isOpen={isOpen} onClose={onClose} title={completo.tipo === "anticipo" ? "Anticipo registrado" : completo.tipo === "saldo_final" ? "Equipo entregado" : "Pago registrado"}>
       <div className="space-y-4">
         <div className="flex items-start gap-3">
           <CheckCircle className="w-6 h-6 shrink-0" style={{ color: "var(--color-success)" }} />
@@ -115,6 +132,9 @@ export function ComprobantePagoModal({ isOpen, onClose, datos }: ComprobantePago
             <p className="text-2xl font-bold" style={{ color: "var(--color-text-primary)", fontFamily: "var(--font-mono)" }}>
               {MX(completo.monto)}
             </p>
+            {completo.tipo === "saldo_final" && completo.monto === 0 && (
+              <p className="text-xs" style={{ color: "var(--color-success)" }}>Pagado con anticipo</p>
+            )}
             {completo.total > 0 && (
               <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
                 Saldo restante: <span style={{ fontFamily: "var(--font-mono)" }}>{MX(completo.saldoRestante)}</span>

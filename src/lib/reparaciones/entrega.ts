@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { guardarVersionPDF } from "@/lib/pdf/versiones-pdf";
 import { createGarantia, getGarantiaByOrden } from "@/lib/db/reparaciones";
+import { GARANTIA_DIAS_ENTREGA } from "@/lib/print/comprobante";
 
 export interface EfectosEntregaParams {
   ordenId: string;
@@ -184,7 +185,7 @@ export async function ejecutarEfectosEntrega(
   try {
     const garantiaExistente = await getGarantiaByOrden(ordenId);
     if (!garantiaExistente) {
-      await createGarantia(ordenId, { tipoGarantia: "garantia_pieza", diasGarantia: 90 });
+      await createGarantia(ordenId, { tipoGarantia: "garantia_pieza", diasGarantia: GARANTIA_DIAS_ENTREGA });
     }
   } catch (e) {
     console.error(`[entrega] Error al crear garantía automática para ${folio}:`, e);
