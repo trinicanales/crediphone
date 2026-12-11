@@ -312,8 +312,7 @@ export async function recalcularTodasLasMoras(
   const { data: pagosData, error: pagosError } = await supabase
     .from("pagos")
     .select("credito_id, monto")
-    .in("credito_id", creditoIds)
-    .not("estado", "eq", "cancelado");
+    .in("credito_id", creditoIds);
 
   if (pagosError) throw new Error(pagosError.message);
 
@@ -455,8 +454,7 @@ export async function getCarteraVencida(
     const { data: pagosData } = await supabase
       .from("pagos")
       .select("credito_id, monto")
-      .in("credito_id", ids)
-      .not("estado", "eq", "cancelado");
+      .in("credito_id", ids);
 
     for (const p of pagosData || []) {
       pagosMap[p.credito_id] = (pagosMap[p.credito_id] || 0) + Number(p.monto);

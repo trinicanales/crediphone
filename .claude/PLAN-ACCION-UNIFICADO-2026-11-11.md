@@ -78,3 +78,8 @@ Pendiente de la fase (necesita decisión de Trini):
 - [x] Ticket de entrega con total, anticipos, saldo cobrado y garantía (térmico, navegador o WhatsApp), también al entregar sin cobro. El comprobante se muestra desde el layout (antes en Reparaciones se cerraba al pasar la orden a entregado).
 - [x] Garantía confirmada por Trini (ver abajo).
 - [x] **Garantía por pantalla (2026-12-11):** original/OLED 90 días, Incell 30. Se pregunta al entregar (POS y Reparaciones), obligatorio si la orden habla de pantalla; aplica a la garantía registrada, ticket, WhatsApp, PDF y términos. Regla única: `lib/reparaciones/garantia.ts`.
+
+## Cierre de Fase 2 (2026-12-11)
+- [x] Promociones se pueden cobrar; `incrementar_stock` reparada; venta a credito (enganche al corte y al dinero del dia); venta sin caja bloqueada (las capturadas sin internet se respetan).
+- [x] Columnas inexistentes en dinero corregidas: devoluciones (`producto_nombre`), saldos de credito (`pagos` no tiene `estado`), resumen del cliente en POS, garantias del portal.
+- Pendiente que depende de Trini: cierre guiado de cajas abiertas / cierres en $0, conciliacion de anticipos de ordenes viejas.

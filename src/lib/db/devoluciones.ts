@@ -216,7 +216,7 @@ export async function crearDevolucion(
   const ventaItemIds = payload.items.map((i) => i.ventaItemId);
   const { data: ventaItems } = await supabase
     .from("ventas_items")
-    .select("id, producto_id, cantidad, precio_unitario, subtotal, nombre_producto, imei")
+    .select("id, producto_id, cantidad, precio_unitario, subtotal, producto_nombre, imei")
     .in("id", ventaItemIds);
 
   if (!ventaItems || ventaItems.length === 0) {
@@ -232,7 +232,7 @@ export async function crearDevolucion(
     if (!vi) throw new Error(`Item ${payloadItem.ventaItemId} no encontrado`);
     if (payloadItem.cantidadDevuelta > vi.cantidad) {
       throw new Error(
-        `No puede devolver más de ${vi.cantidad} unidades del producto "${vi.nombre_producto}"`
+        `No puede devolver más de ${vi.cantidad} unidades del producto "${vi.producto_nombre}"`
       );
     }
     const subtotalItem =
@@ -371,7 +371,7 @@ export async function crearDevolucion(
     const vi = ventaItems.find((v) => v.id === item.venta_item_id);
     return {
       ...mapItemFromDB(item),
-      productoNombre: vi?.nombre_producto,
+      productoNombre: vi?.producto_nombre,
       imei: vi?.imei,
     };
   });

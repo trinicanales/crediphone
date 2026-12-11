@@ -70,11 +70,10 @@ export async function GET(
       const creditoIds = creditos.map((c: any) => c.id);
       const { data: pagos } = await supabase
         .from("pagos")
-        .select("id, monto, fecha_pago, metodo_pago, credito_id, estado")
+        .select("id, monto, fecha_pago, metodo_pago, credito_id")
         .in("credito_id", creditoIds)
         .order("fecha_pago", { ascending: false });
       for (const p of pagos ?? []) {
-        if (p.estado === "cancelado") continue;
         pagosPorCredito[p.credito_id] = (pagosPorCredito[p.credito_id] ?? 0) + Number(p.monto);
       }
       pagosData = (pagos || []).slice(0, 20);

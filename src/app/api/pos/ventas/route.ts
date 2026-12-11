@@ -105,6 +105,15 @@ export async function POST(request: NextRequest) {
     // Obtener sesión activa del vendedor
     const sesionActiva = await getSesionActiva(userId);
 
+    // Sin caja abierta el dinero no entra a ningún corte (regla de Trini). Las ventas hechas sin internet
+    // se capturaron con caja abierta: al sincronizar no se rechazan para no perderlas.
+    if (!sesionActiva && request.headers.get("x-venta-offline") !== "1") {
+      return NextResponse.json(
+        { success: false, error: "Abre tu caja antes de vender." },
+        { status: 409 }
+      );
+    }
+
     // Crear venta
     const venta = await createVenta(
       body,

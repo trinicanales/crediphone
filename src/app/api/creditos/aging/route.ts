@@ -81,8 +81,7 @@ export async function GET() {
       const { data: pagosData } = await supabase
         .from("pagos")
         .select("credito_id, monto")
-        .in("credito_id", ids)
-        .not("estado", "eq", "cancelado");
+        .in("credito_id", ids);
 
       for (const p of pagosData || []) {
         pagosMap[p.credito_id] = (pagosMap[p.credito_id] || 0) + Number(p.monto);

@@ -21,7 +21,7 @@ const MAX_INTENTOS = 5;
 async function enviarVenta(payload: unknown): Promise<void> {
   const res = await fetch("/api/pos/ventas", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-venta-offline": "1" },
     body: JSON.stringify(payload),
   });
   const data = await res.json();

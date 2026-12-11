@@ -41,7 +41,7 @@ export async function GET(
     // Créditos activos (filtrados por franquicia para evitar mezcla cross-tenant)
     let creditosQuery = supabase
       .from("creditos")
-      .select("id, monto_credito, saldo_pendiente, estado, created_at")
+      .select("id, monto, estado, created_at")
       .eq("cliente_id", clienteId)
       .in("estado", ["activo", "vencido"]);
     if (!isSuperAdmin && distribuidorId) {
@@ -50,10 +50,16 @@ export async function GET(
     const { data: creditos } = await creditosQuery;
 
     const creditosActivos = (creditos ?? []).length;
-    const deudaTotal = (creditos ?? []).reduce(
-      (sum: number, c: Record<string, unknown>) => sum + ((c.saldo_pendiente as number) || 0),
-      0
-    );
+    // La deuda no es una columna: monto del crédito menos sus abonos
+    let totalAbonado = 0;
+    if (creditosActivos > 0) {
+      const { data: pagos } = await supabase
+        .from("pagos")
+        .select("monto")
+        .in("credito_id", (creditos ?? []).map((c) => c.id));
+      totalAbonado = (pagos ?? []).reduce((sum: number, p) => sum + Number(p.monto), 0);
+    }
+    const deudaTotal = Math.max(0, (creditos ?? []).reduce((sum: number, c) => sum + Number(c.monto || 0), 0) - totalAbonado);
 
     // Última venta en POS (filtrada por franquicia)
     let ventasQuery = supabase
@@ -72,7 +78,7 @@ export async function GET(
     // Scoring
     const { data: scoring } = await supabase
       .from("scoring_clientes")
-      .select("score, categoria")
+      .select("puntaje_total, nivel_riesgo")
       .eq("cliente_id", clienteId)
       .maybeSingle();
 
@@ -84,8 +90,8 @@ export async function GET(
         ultimaVentaFecha: ultimaVenta?.created_at ?? null,
         ultimaVentaMonto: ultimaVenta?.total ?? null,
         ultimaVentaFolio: ultimaVenta?.folio ?? null,
-        score: scoring?.score ?? null,
-        scoreCategoria: scoring?.categoria ?? null,
+        score: scoring?.puntaje_total ?? null,
+        scoreCategoria: scoring?.nivel_riesgo ?? null,
       },
     });
   } catch (error) {

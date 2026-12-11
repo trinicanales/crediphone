@@ -110,7 +110,7 @@ export async function GET() {
       (() => {
         let q = supabase
           .from("ventas")
-          .select("total")
+          .select("total, metodo_pago, desglose_mixto")
           .eq("estado", "completada")
           .gte("fecha_venta", hoyISO);
         if (distId) q = q.eq("distribuidor_id", distId);
@@ -177,8 +177,12 @@ export async function GET() {
       (sum: number, p: { monto: number }) => sum + Number(p.monto),
       0
     );
+    // En una venta a crédito hoy solo entra el enganche (lo demás se cobra en abonos)
     const ventasHoyTotal = (ventasHoy.data ?? []).reduce(
-      (sum: number, v: { total: number }) => sum + Number(v.total),
+      (sum: number, v: { total: number; metodo_pago: string; desglose_mixto: Record<string, number> | null }) =>
+        sum + (v.metodo_pago === "credito"
+          ? Object.values(v.desglose_mixto ?? {}).reduce((a, b) => a + Number(b), 0)
+          : Number(v.total)),
       0
     );
     const montoMoraTotal = (creditosConMora.data ?? []).reduce(

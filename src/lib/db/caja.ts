@@ -193,6 +193,7 @@ export async function cerrarCaja(
         totalVentasTarjeta += total;
         break;
       case "mixto":
+      case "credito": // solo el enganche, guardado en desglose_mixto
         if (venta.desglose_mixto) {
           totalVentasEfectivo += parseFloat(venta.desglose_mixto.efectivo || 0);
           totalVentasTransferencia += parseFloat(venta.desglose_mixto.transferencia || 0);

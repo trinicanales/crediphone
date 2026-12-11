@@ -71,12 +71,22 @@ export async function POST(request: NextRequest) {
 
     // ── Sesión de caja activa ─────────────────────────────────────────────────
     const sesionActiva = await getSesionActiva(userId);
+    if (!sesionActiva) {
+      return NextResponse.json({ success: false, error: "Abre tu caja antes de vender." }, { status: 409 });
+    }
+
+    // La tienda sale del cliente (super_admin no tiene tienda propia y creditos.distribuidor_id es obligatorio)
+    const { data: cliente } = await supabase.from("clientes").select("distribuidor_id").eq("id", clienteId).maybeSingle();
+    if (!cliente || (distId && cliente.distribuidor_id !== distId)) {
+      return NextResponse.json({ success: false, error: "Cliente no encontrado" }, { status: 404 });
+    }
+    const tiendaId = cliente.distribuidor_id as string | null;
 
     // ── 1. Crear venta (registra el enganche en POS) ─────────────────────────
     const { data: ventaData, error: ventaError } = await supabase
       .from("ventas")
       .insert({
-        distribuidor_id: distId ?? null,
+        distribuidor_id: tiendaId,
         folio: "",
         cliente_id: clienteId,
         vendedor_id: userId,
@@ -85,6 +95,8 @@ export async function POST(request: NextRequest) {
         descuento: 0,
         total: montoTotal,
         metodo_pago: "credito",
+        // lo que realmente entró hoy (enganche) y cómo se pagó: de aquí sale el corte de caja
+        desglose_mixto: { [metodoPagoEnganche]: calc.montoEnganche },
         referencia_pago: referenciaPago ?? null,
         monto_recibido: metodoPagoEnganche === "efectivo" ? (montoRecibido ?? null) : null,
         cambio: cambio > 0 ? cambio : null,
@@ -140,7 +152,7 @@ export async function POST(request: NextRequest) {
         const stockAntes = prod?.stock ?? 0;
         return {
           producto_id: i.productoId,
-          distribuidor_id: distId ?? null,
+          distribuidor_id: tiendaId,
           tipo: "venta_credito",
           cantidad: -i.cantidad,
           stock_antes: stockAntes,
@@ -163,7 +175,7 @@ export async function POST(request: NextRequest) {
     const { data: creditoData, error: creditoError } = await supabase
       .from("creditos")
       .insert({
-        distribuidor_id: distId ?? null,
+        distribuidor_id: tiendaId,
         cliente_id: clienteId,
         monto: calc.montoFinanciar,
         monto_original: montoTotal,

@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
         supabase
           .from("garantias_reparacion")
           .select("id, orden_id, dias_garantia, fecha_vencimiento, estado")
-          .eq("distribuidor_id", distribuidor_id)
+          .eq("cliente_id", cliente_id)
           .eq("estado", "activa")
           .gt("fecha_vencimiento", ahora),
 
@@ -123,8 +123,7 @@ export async function GET(request: NextRequest) {
       const { data: pagosData } = await supabase
         .from("pagos")
         .select("credito_id, monto")
-        .in("credito_id", creditoIds)
-        .not("estado", "eq", "cancelado");
+        .in("credito_id", creditoIds);
       for (const p of pagosData ?? []) {
         pagosPorCredito[p.credito_id] = (pagosPorCredito[p.credito_id] ?? 0) + Number(p.monto);
       }

@@ -340,7 +340,8 @@ export async function createVenta(
   const serviceItemsToInsert = serviceItems.map((item) => ({
     venta_id: ventaData.id,
     producto_id: null,
-    servicio_id: item.servicioId,
+    // Las promociones llegan como "promo_<id>": no son del catálogo de servicios (llave foránea), solo se guarda el nombre
+    servicio_id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(item.servicioId ?? "") ? item.servicioId : null,
     servicio_nombre: item.servicioNombre || null,
     es_servicio: true,
     cantidad: item.cantidad,
