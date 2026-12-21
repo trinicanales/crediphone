@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { decidirAcceso, leerFilaAcceso, MENSAJE_ACCESO_BLOQUEADO } from "@/lib/auth/acceso";
 
 export async function GET() {
   try {
@@ -17,21 +18,24 @@ export async function GET() {
     // Paso 2: leer public.users con adminClient para bypassear RLS
     // (igual que getAuthContext — evita que RLS devuelva null y force role=vendedor)
     const adminClient = createAdminClient();
-    const { data: userData, error: userError } = await adminClient
-      .from("users")
-      .select("id, email, name, role, foto_perfil, activo, distribuidor_id")
-      .eq("id", authUser.id)
-      .single();
+    const { fila: userData, errorLectura } = await leerFilaAcceso(adminClient, authUser.id);
 
-    if (userError || !userData) {
-      // Usuario autenticado en auth.users pero sin fila en public.users
-      // No asumir rol — devolver error explícito para debugging
-      console.error("[/api/auth/me] Usuario sin fila en public.users:", authUser.id, userError?.message);
+    if (errorLectura) {
+      // La base falló: no es un bloqueo, el navegador NO debe cerrar la sesión.
+      return NextResponse.json({ success: false, user: null, error: "No se pudo verificar tu acceso. Intenta de nuevo." }, { status: 500 });
+    }
+
+    // Misma regla que getAuthContext: sin ficha, desactivado, sin tienda o tienda inactiva.
+    const acceso = decidirAcceso(userData);
+    if (!acceso.permitido || !userData) {
+      console.warn("[/api/auth/me] Acceso bloqueado:", authUser.id, acceso.permitido ? "sin_ficha" : acceso.motivo);
       return NextResponse.json({
         success: false,
         user: null,
-        error: "Usuario no encontrado en la base de datos. Contacta al administrador.",
-      }, { status: 404 });
+        bloqueado: true,
+        motivo: acceso.permitido ? "sin_ficha" : acceso.motivo,
+        error: MENSAJE_ACCESO_BLOQUEADO,
+      }, { status: 403 });
     }
 
     return NextResponse.json({

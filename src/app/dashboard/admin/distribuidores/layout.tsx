@@ -9,7 +9,7 @@ export default async function DistribuidoresLayout({
     const { userId, role } = await getAuthContext();
 
     if (!userId) {
-        redirect("/auth/login");
+        redirect("/auth/login?acceso=bloqueado");
     }
 
     if (role !== "super_admin") {

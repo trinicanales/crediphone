@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useId } from "react";
+import { useState, useId, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { MENSAJE_ACCESO_BLOQUEADO } from "@/lib/auth/acceso";
 import {
   Eye,
   EyeOff,
@@ -212,6 +213,15 @@ export default function LoginPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
 
+  /* ── Llegó rebotado por una cuenta bloqueada: cerrar esa sesión y avisar ── */
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("acceso")) return;
+    createClient().auth.signOut().finally(() => {
+      setErrorMsg(MENSAJE_ACCESO_BLOQUEADO);
+      setState("error");
+    });
+  }, []);
+
   /* ── Validación ──────────────────────────────────────── */
   function validate(): boolean {
     const errs: typeof fieldErrors = {};
@@ -238,7 +248,9 @@ export default function LoginPage() {
       });
 
       if (authError) {
-        const msg = authError.message.includes("Invalid login credentials")
+        const msg = /banned|user is banned/i.test(authError.message)
+          ? MENSAJE_ACCESO_BLOQUEADO
+          : authError.message.includes("Invalid login credentials")
           ? "Correo o contraseña incorrectos. Verifica tus datos."
           : authError.message.includes("Email not confirmed")
           ? "Debes confirmar tu correo antes de iniciar sesión."
@@ -249,6 +261,19 @@ export default function LoginPage() {
       }
 
       if (data.session) {
+        // Verificar con el servidor que la cuenta puede entrar (ficha, activo, tienda activa)
+        try {
+          const r = await fetch("/api/auth/me");
+          const j = await r.json().catch(() => ({}));
+          if (j?.bloqueado) {
+            await supabase.auth.signOut();
+            setErrorMsg(MENSAJE_ACCESO_BLOQUEADO);
+            setState("error");
+            return;
+          }
+        } catch {
+          // Si no se pudo verificar, el dashboard vuelve a verificar al cargar.
+        }
         setState("success");
         setTimeout(() => {
           window.location.href = "/dashboard";

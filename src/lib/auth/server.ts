@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { decidirAcceso, leerFilaAcceso } from "@/lib/auth/acceso";
 
 /**
  * Obtiene el distribuidor_id del usuario autenticado actual.
@@ -49,22 +50,26 @@ export async function getAuthContext(): Promise<{
 
     const adminClient = createAdminClient();
 
-    // Fetch role + distribuidor en paralelo con los permisos explícitos
-    const [{ data: userData }, { data: permisosRows }] = await Promise.all([
-        adminClient
-            .from("users")
-            .select("role, distribuidor_id, activo")
-            .eq("id", user.id)
-            .single(),
+    // Fetch ficha (+ estado de su tienda) en paralelo con los permisos explícitos
+    const [{ fila: userData, errorLectura }, { data: permisosRows }] = await Promise.all([
+        leerFilaAcceso(adminClient, user.id, "role, distribuidor_id, activo"),
         adminClient
             .from("permisos_empleado")
             .select("permiso, activo")
             .eq("usuario_id", user.id),
     ]);
 
-    // Empleado desactivado: se trata como sin sesión (antes `activo=false` no bloqueaba nada)
-    if (userData?.activo === false) {
-        return { userId: null, role: null, distribuidorId: null, isSuperAdmin: false, permisosExplicitos: {} };
+    const sinSesion = { userId: null, role: null, distribuidorId: null, isSuperAdmin: false, permisosExplicitos: {} };
+
+    // Si la base falla NO se deja pasar a nadie (lado seguro); la sesión no se cierra.
+    if (errorLectura) {
+        return sinSesion;
+    }
+
+    // Se trata como SIN SESIÓN a quien: no tiene ficha en `users`, está desactivado,
+    // no tiene tienda (y no es super_admin) o su tienda está inactiva. Ver lib/auth/acceso.ts.
+    if (!decidirAcceso(userData).permitido) {
+        return sinSesion;
     }
 
     const role = userData?.role || null;

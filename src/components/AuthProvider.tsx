@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect } from "react";
 import type { UserRole } from "@/types";
+import { createClient } from "@/lib/supabase/client";
 
 interface AuthUser {
   id: string;
@@ -34,6 +35,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const data = await response.json();
         if (data.success && data.user) {
           setUser(data.user);
+        } else if (data.bloqueado) {
+          // Cuenta deshabilitada: cerrar la sesión y mandar al login con aviso.
+          await createClient().auth.signOut();
+          window.location.href = "/auth/login?acceso=bloqueado";
+          return;
         }
       } catch {
         // Sin usuario autenticado

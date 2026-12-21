@@ -11,7 +11,7 @@ export default async function AdminLayout({
     const { userId, role } = await getAuthContext();
 
     if (!userId) {
-        redirect("/auth/login");
+        redirect("/auth/login?acceso=bloqueado");
     }
 
     if (role !== "super_admin" && role !== "admin") {

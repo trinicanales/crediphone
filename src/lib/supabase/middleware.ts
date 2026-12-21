@@ -44,7 +44,12 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Si ya está autenticado y va al login, redirigir al dashboard
-  if (user && request.nextUrl.pathname.startsWith("/auth/login")) {
+  // (excepto cuando viene de un bloqueo: el login cierra esa sesión y avisa)
+  if (
+    user &&
+    request.nextUrl.pathname.startsWith("/auth/login") &&
+    !request.nextUrl.searchParams.has("acceso")
+  ) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);
