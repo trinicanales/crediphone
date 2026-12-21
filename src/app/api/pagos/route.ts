@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPagos, createPago } from "@/lib/db/pagos";
-import { requireAuth } from "@/lib/auth/guard";
+import { requireAuth, requierePermiso } from "@/lib/auth/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function GET() {
@@ -33,7 +33,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     // vendedor incluido: el abono también se recibe desde el POS (decisión de Trini 2026-11-11)
-    const auth = await requireAuth(["admin", "cobrador", "vendedor", "super_admin"]);
+    const auth = await requierePermiso("pago_registrar");
     if (!auth.ok) return auth.response;
 
     const body = await request.json();

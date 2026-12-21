@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import { verificarElegibilidad } from "@/lib/db/devoluciones";
 import { getConfiguracion } from "@/lib/db/configuracion";
 
@@ -9,12 +10,12 @@ import { getConfiguracion } from "@/lib/db/configuracion";
  */
 export async function GET(req: NextRequest) {
   try {
-    const { userId, role, distribuidorId } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
     }
-    if (!["admin", "super_admin"].includes(role ?? "")) {
+    if (!tienePermiso(role, permisosExplicitos, "pos_devolucion")) {
       return NextResponse.json({ success: false, error: "Sin permiso" }, { status: 403 });
     }
 

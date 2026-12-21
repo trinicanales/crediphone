@@ -219,7 +219,8 @@ export const PERMISOS_ROL: Record<string, Permiso[]> = {
     "producto_editar",                        // puede editar pero no crear/eliminar por defecto
     "inventario_verificar","inventario_ubicaciones",
     "credito_crear",
-    "pos_ventas","pos_caja","pos_devolucion",
+    // Paridad con hoy: el vendedor registra pagos (POST /api/pagos) pero NO hace devoluciones (la API era solo admin)
+    "pos_ventas","pos_caja","pago_registrar",
     "cliente_ver","cliente_crear","cliente_editar",
     // Hoy un vendedor ya crea y edita órdenes (las reglas finas por rol siguen dentro de la API)
     "reparacion_ver","reparacion_crear","reparacion_editar",

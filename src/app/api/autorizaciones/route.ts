@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import {
   crearSolicitudAutorizacion,
   getSolicitudesPendientes,
@@ -13,11 +14,11 @@ import {
  */
 export async function GET(request: Request) {
   try {
-    const { userId, role, distribuidorId } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId } = await getAuthContext();
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
     }
-    if (!["admin", "super_admin"].includes(role ?? "")) {
+    if (!tienePermiso(role, permisosExplicitos, "pos_descuento_autorizar")) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 });
     }
 

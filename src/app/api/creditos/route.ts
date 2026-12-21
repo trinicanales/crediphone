@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCreditos, createCredito } from "@/lib/db/creditos";
-import { requireAuth } from "@/lib/auth/guard";
+import { requireAuth, requierePermiso } from "@/lib/auth/guard";
 
 export async function GET() {
   try {
@@ -31,7 +31,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireAuth(["admin", "vendedor", "super_admin"]);
+    const auth = await requierePermiso("credito_crear");
     if (!auth.ok) return auth.response;
 
     const body = await request.json();

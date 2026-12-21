@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import {
   getSolicitudByToken,
   aprobarSolicitud,
@@ -83,7 +84,7 @@ export async function POST(
         { status: 401 }
       );
     }
-    if (!["admin", "super_admin"].includes(authCtx.role ?? "")) {
+    if (!tienePermiso(authCtx.role, authCtx.permisosExplicitos, "pos_descuento_autorizar")) {
       return NextResponse.json(
         { success: false, error: "Solo administradores pueden autorizar descuentos" },
         { status: 403 }

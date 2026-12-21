@@ -6,10 +6,10 @@ import {
 } from "@/lib/db/ventas";
 import { getSesionActiva } from "@/lib/db/caja";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import type { NuevaVentaFormData } from "@/types";
 
 const ALLOWED_READ_ROLES = ["admin", "vendedor", "cobrador", "super_admin"];
-const ALLOWED_WRITE_ROLES = ["admin", "vendedor", "super_admin"];
 
 /**
  * GET /api/pos/ventas
@@ -65,13 +65,13 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const { userId, role, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
     }
 
-    if (!role || !ALLOWED_WRITE_ROLES.includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "pos_ventas")) {
       return NextResponse.json(
         { success: false, error: "No autorizado. Solo admin y vendedores." },
         { status: 403 }

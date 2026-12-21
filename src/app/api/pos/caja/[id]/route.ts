@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   cerrarCaja,
@@ -21,7 +22,7 @@ export async function GET(
   try {
     const { id } = await params;
 
-    const { userId, role } = await getAuthContext();
+    const { userId, role, permisosExplicitos } = await getAuthContext();
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "No autenticado" },
@@ -29,7 +30,7 @@ export async function GET(
       );
     }
 
-    if (!role || !["admin", "vendedor", "super_admin"].includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "pos_caja")) {
       return NextResponse.json(
         { success: false, error: "No autorizado" },
         { status: 403 }
@@ -145,7 +146,7 @@ export async function PUT(
   try {
     const { id } = await params;
 
-    const { userId, role } = await getAuthContext();
+    const { userId, role, permisosExplicitos } = await getAuthContext();
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "No autenticado" },
@@ -153,7 +154,7 @@ export async function PUT(
       );
     }
 
-    if (!role || !["admin", "vendedor", "super_admin"].includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "pos_caja")) {
       return NextResponse.json(
         { success: false, error: "No autorizado" },
         { status: 403 }

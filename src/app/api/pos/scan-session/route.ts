@@ -4,6 +4,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function generateToken(length = 12): string {
@@ -17,13 +18,11 @@ function generateToken(length = 12): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const { userId, role, distribuidorId } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId } = await getAuthContext();
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
     }
-    // Solo roles que pueden usar el POS
-    const rolesPermitidos = ["admin", "super_admin", "vendedor"];
-    if (!role || !rolesPermitidos.includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "pos_ventas")) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 });
     }
 

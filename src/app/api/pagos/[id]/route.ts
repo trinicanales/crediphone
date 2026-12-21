@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPagoById, updatePago, deletePago } from "@/lib/db/pagos";
-import { requireAuth } from "@/lib/auth/guard";
+import { requireAuth, requierePermiso } from "@/lib/auth/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 async function validarPagoPertenece(creditoId: string, distribuidorId: string): Promise<boolean> {
@@ -78,7 +78,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuth(["admin", "super_admin"]);
+    const auth = await requierePermiso("pago_eliminar");
     if (!auth.ok) return auth.response;
 
     const { id } = await params;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import { getCarteraVencida } from "@/lib/db/creditos";
 
 /**
@@ -9,13 +10,13 @@ import { getCarteraVencida } from "@/lib/db/creditos";
  */
 export async function GET() {
   try {
-    const { userId, role, distribuidorId } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
     }
 
-    if (!role || !["admin", "cobrador", "super_admin"].includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "credito_cartera_vencida")) {
       return NextResponse.json(
         { success: false, error: "No autorizado" },
         { status: 403 }
