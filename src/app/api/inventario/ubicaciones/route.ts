@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import {
   getUbicaciones,
   getAllUbicaciones,
@@ -48,12 +49,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { userId, role, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
     if (!userId) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
-    if (!role || !["admin", "vendedor", "super_admin"].includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "inventario_ubicaciones")) {
       return NextResponse.json(
         { error: "No tiene permisos para crear ubicaciones" },
         { status: 403 }

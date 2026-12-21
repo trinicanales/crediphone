@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import ExcelJS from "exceljs";
 
@@ -349,11 +350,10 @@ async function procesarHojaRefacciones(
 
 export async function POST(request: NextRequest) {
   try {
-    const { userId, role, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
     if (!userId) return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
 
-    const rolesPermitidos = ["admin", "super_admin"];
-    if (!rolesPermitidos.includes(role ?? "")) {
+    if (!tienePermiso(role, permisosExplicitos, "producto_importar")) {
       return NextResponse.json({ success: false, error: "Sin permiso" }, { status: 403 });
     }
 

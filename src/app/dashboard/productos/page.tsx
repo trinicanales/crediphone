@@ -10,7 +10,7 @@ import type { Producto } from "@/types";
 import ImportRemisionModal from "@/components/productos/ImportRemisionModal";
 import { BarcodeScanner } from "@/components/inventario/BarcodeScanner";
 import { useDistribuidor } from "@/components/DistribuidorProvider";
-import { useAuth } from "@/components/AuthProvider";
+import { usePermiso } from "@/components/AuthProvider";
 import { QRCodeSVG } from "qrcode.react";
 import {
   Package, PackageCheck, AlertTriangle, TrendingUp,
@@ -74,10 +74,10 @@ const TIPO_MOV_LABEL: Record<string, string> = {
 // ─── Página principal ──────────────────────────────────────────────────────────
 
 export default function ProductosPage() {
-  const { user } = useAuth();
   const { distribuidorActivo } = useDistribuidor();
   // admin y super_admin pueden crear productos; vendedores solo editan (por defecto)
-  const canCrearProducto = user?.role === "admin" || user?.role === "super_admin";
+  const canCrearProducto = usePermiso("producto_crear");
+  const canImportar = usePermiso("producto_importar");
 
   const [productos, setProductos] = useState<Producto[]>([]);
   const [filteredProductos, setFilteredProductos] = useState<Producto[]>([]);
@@ -256,10 +256,12 @@ export default function ProductosPage() {
             <History className="w-4 h-4 mr-2" />
             Historial IMEI
           </Button>
-          <Button variant="secondary" onClick={() => setImportRemisionOpen(true)}>
-            <Upload className="w-4 h-4 mr-2" />
-            Importar Remisión
-          </Button>
+          {canImportar && (
+            <Button variant="secondary" onClick={() => setImportRemisionOpen(true)}>
+              <Upload className="w-4 h-4 mr-2" />
+              Importar Remisión
+            </Button>
+          )}
           {filteredProductos.length > 0 && (
             <Button variant="secondary" onClick={() => setImprimirTodasOpen(true)}>
               <Printer className="w-4 h-4 mr-2" />
@@ -894,6 +896,8 @@ function ProductoRow({ producto, fmt, onEdit, onDelete, onPrint, onVerHistorial,
   seleccionado?: boolean; onToggleSeleccion?: () => void; categoriaNombre?: string;
   subcategoriaNombre?: string; proveedorNombre?: string; ubicacionNombre?: string;
 }) {
+  const puedeEditar = usePermiso("producto_editar");
+  const puedeEliminar = usePermiso("producto_eliminar");
   const [hovered, setHovered] = useState(false);
   const bajo = producto.stockMinimo !== undefined && producto.stock <= producto.stockMinimo && producto.stock > 0;
   const agotado = producto.stock === 0;
@@ -1108,7 +1112,7 @@ function ProductoRow({ producto, fmt, onEdit, onDelete, onPrint, onVerHistorial,
           >
             <Printer className="w-4 h-4" />
           </button>
-          <button
+          {puedeEditar && (<button
             onClick={onEdit}
             className="p-1.5 rounded-lg transition-colors"
             title="Editar"
@@ -1117,8 +1121,8 @@ function ProductoRow({ producto, fmt, onEdit, onDelete, onPrint, onVerHistorial,
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
           >
             <Pencil className="w-4 h-4" />
-          </button>
-          <button
+          </button>)}
+          {puedeEliminar && (<button
             onClick={onDelete}
             className="p-1.5 rounded-lg transition-colors"
             title="Eliminar"
@@ -1127,7 +1131,7 @@ function ProductoRow({ producto, fmt, onEdit, onDelete, onPrint, onVerHistorial,
             onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
           >
             <Trash2 className="w-4 h-4" />
-          </button>
+          </button>)}
         </div>
       </td>
     </tr>

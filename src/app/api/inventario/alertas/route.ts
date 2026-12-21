@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import {
   getAlertasPendientes,
   getAllAlertas,
@@ -8,12 +9,12 @@ import {
 
 export async function GET(request: NextRequest) {
   try {
-    const { userId, role, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
     if (!userId) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
-    if (!role || !["admin", "super_admin"].includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "inventario_alertas")) {
       return NextResponse.json(
         { error: "Solo administradores pueden ver alertas" },
         { status: 403 }
@@ -44,12 +45,12 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const { userId, role } = await getAuthContext();
+    const { userId, role, permisosExplicitos } = await getAuthContext();
     if (!userId) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
 
-    if (!role || !["admin", "super_admin"].includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "inventario_alertas")) {
       return NextResponse.json(
         { error: "Solo administradores pueden actualizar alertas" },
         { status: 403 }

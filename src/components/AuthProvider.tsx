@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import type { UserRole } from "@/types";
 import { createClient } from "@/lib/supabase/client";
+import type { Permiso } from "@/lib/permisos";
 
 interface AuthUser {
   id: string;
@@ -12,6 +13,7 @@ interface AuthUser {
   fotoPerfil?: string;
   activo?: boolean;
   distribuidorId?: string; // FASE 21
+  permisos?: Permiso[]; // permisos efectivos (rol + ajustes del empleado)
 }
 
 interface AuthContextType {
@@ -59,4 +61,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export function useAuth() {
   return useContext(AuthContext);
+}
+
+/**
+ * ¿El usuario actual tiene este permiso? (solo para mostrar u ocultar en pantalla;
+ * la seguridad real está en el servidor). super_admin siempre sí.
+ * Mientras carga devuelve false.
+ */
+export function usePermiso(permiso: Permiso): boolean {
+  const { user } = useContext(AuthContext);
+  if (!user) return false;
+  if (user.role === "super_admin") return true;
+  return user.permisos?.includes(permiso) ?? false;
 }

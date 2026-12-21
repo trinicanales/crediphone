@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getAuthContext } from "@/lib/auth/server";
+import { permisosEfectivos } from "@/lib/permisos";
 import { decidirAcceso, leerFilaAcceso, MENSAJE_ACCESO_BLOQUEADO } from "@/lib/auth/acceso";
 
 export async function GET() {
@@ -38,6 +40,11 @@ export async function GET() {
       }, { status: 403 });
     }
 
+    // Permisos efectivos (rol + ajustes del empleado) para que el navegador muestre u oculte menús y botones.
+    // Solo es presentación: la seguridad real la aplican las rutas de la API.
+    const ctx = await getAuthContext();
+    const permisos = permisosEfectivos(userData.role, ctx.permisosExplicitos);
+
     return NextResponse.json({
       success: true,
       user: {
@@ -48,6 +55,7 @@ export async function GET() {
         fotoPerfil: userData.foto_perfil,
         activo: userData.activo,
         distribuidorId: userData.distribuidor_id,
+        permisos,
       },
     });
   } catch (error) {

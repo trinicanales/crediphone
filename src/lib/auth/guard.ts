@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthContext } from "./server";
 import type { UserRole } from "@/types";
+import { tienePermiso, GRUPOS_PERMISOS, type Permiso } from "@/lib/permisos";
 
 /**
  * Resultado de requireAuth.
@@ -58,6 +59,45 @@ export async function requireAuth(allowedRoles?: UserRole[]): Promise<AuthResult
       ok: false,
       response: NextResponse.json(
         { success: false, error: "No autorizado para esta acción" },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return {
+    ok: true,
+    userId: ctx.userId,
+    role: ctx.role as UserRole,
+    distribuidorId: ctx.distribuidorId,
+    isSuperAdmin: ctx.isSuperAdmin,
+  };
+}
+
+/**
+ * Guard por PERMISO (en lugar de lista fija de roles).
+ * - 401 sin sesión, 403 con mensaje claro si no tiene el permiso.
+ * - super_admin siempre pasa; el resto: ajuste del empleado o default de su rol.
+ *
+ *   const auth = await requierePermiso("producto_eliminar");
+ *   if (!auth.ok) return auth.response;
+ */
+export async function requierePermiso(permiso: Permiso): Promise<AuthResult> {
+  const ctx = await getAuthContext();
+
+  if (!ctx.userId) {
+    return {
+      ok: false,
+      response: NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 }),
+    };
+  }
+
+  if (!tienePermiso(ctx.role, ctx.permisosExplicitos, permiso)) {
+    const etiqueta =
+      GRUPOS_PERMISOS.flatMap((g) => g.permisos).find((p) => p.key === permiso)?.label ?? permiso;
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { success: false, error: `No tienes permiso para: ${etiqueta}` },
         { status: 403 }
       ),
     };

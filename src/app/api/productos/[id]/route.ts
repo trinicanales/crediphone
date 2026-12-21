@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getProductoById, updateProducto, deleteProducto } from "@/lib/db/productos";
-import { requireAuth } from "@/lib/auth/guard";
+import { requireAuth, requierePermiso } from "@/lib/auth/guard";
 import { getAuthContext } from "@/lib/auth/server";
 import { tienePermiso } from "@/lib/permisos";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -214,7 +214,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await requireAuth(["admin", "super_admin"]);
+    const auth = await requierePermiso("producto_eliminar");
     if (!auth.ok) return auth.response;
 
     const { id } = await params;

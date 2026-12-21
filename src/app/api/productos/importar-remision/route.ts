@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createProducto } from "@/lib/db/productos";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 
 interface ProductoImport {
   nombre: string;
@@ -21,12 +22,12 @@ interface ProductoImport {
 
 export async function POST(request: Request) {
   try {
-    const { userId, role, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
     }
-    if (!["admin", "super_admin"].includes(role || "")) {
+    if (!tienePermiso(role, permisosExplicitos, "producto_importar")) {
       return NextResponse.json({ success: false, error: "Sin permiso" }, { status: 403 });
     }
 

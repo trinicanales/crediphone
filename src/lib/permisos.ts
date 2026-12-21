@@ -219,6 +219,24 @@ export const PERMISOS_ROL: Record<string, Permiso[]> = {
   ],
 };
 
+// ─── Lista completa (para calcular permisos efectivos) ────────────────────────
+
+export const TODOS_LOS_PERMISOS: Permiso[] = GRUPOS_PERMISOS.flatMap((g) =>
+  g.permisos.map((p) => p.key)
+);
+
+/**
+ * Lista final de permisos de un usuario (rol + ajustes del empleado).
+ * La usa /api/auth/me para que el navegador sepa qué mostrar.
+ * La seguridad real sigue estando en el servidor (requierePermiso).
+ */
+export function permisosEfectivos(
+  role: string | null,
+  permisosExplicitos: Record<string, boolean>
+): Permiso[] {
+  return TODOS_LOS_PERMISOS.filter((p) => tienePermiso(role, permisosExplicitos, p));
+}
+
 // ─── Helper: verificar permiso ────────────────────────────────────────────────
 
 /**
