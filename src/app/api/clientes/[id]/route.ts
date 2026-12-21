@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getClienteById, updateCliente, deleteCliente, setTelefonosAdicionales } from "@/lib/db/clientes";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 
 export async function GET(
   request: Request,
@@ -8,10 +9,13 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const { userId, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 401 });
+    }
+    if (!tienePermiso(role, permisosExplicitos, "cliente_ver")) {
+      return NextResponse.json({ success: false, error: "No tienes permiso para: Ver clientes" }, { status: 403 });
     }
 
     const cliente = await getClienteById(id, isSuperAdmin ? undefined : (distribuidorId ?? undefined));
@@ -47,10 +51,13 @@ export async function PUT(
 ) {
   try {
     const { id } = await params;
-    const { userId, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 401 });
+    }
+    if (!tienePermiso(role, permisosExplicitos, "cliente_editar")) {
+      return NextResponse.json({ success: false, error: "No tienes permiso para: Editar clientes" }, { status: 403 });
     }
 
     const body = await request.json();

@@ -11,6 +11,7 @@ import {
   agregarPiezaReparacion,
 } from "@/lib/db/reparaciones";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import { asegurarTrackingToken } from "@/lib/reparaciones/tracking-token";
 import { validarAnticiposAlCrear } from "@/lib/reparaciones/anticipos-validacion";
 import { notificarResponsablesKassa } from "@/lib/db/notificaciones";
@@ -26,13 +27,16 @@ import type { EstadoOrdenReparacion } from "@/types";
  */
 export async function GET(request: Request) {
   try {
-    const { userId, role, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "No autenticado" },
         { status: 401 }
       );
+    }
+    if (!tienePermiso(role, permisosExplicitos, "reparacion_ver")) {
+      return NextResponse.json({ success: false, error: "No tienes permiso para: Ver reparaciones" }, { status: 403 });
     }
 
     // Todos los roles autenticados pueden ver reparaciones (filtrado por distribuidor)
@@ -104,13 +108,16 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   try {
-    const { userId, role, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json(
         { success: false, error: "No autenticado" },
         { status: 401 }
       );
+    }
+    if (!tienePermiso(role, permisosExplicitos, "reparacion_crear")) {
+      return NextResponse.json({ success: false, error: "No tienes permiso para: Crear reparaciones" }, { status: 403 });
     }
 
     // Cualquier empleado autenticado puede crear órdenes de servicio (dentro de su distribuidor)

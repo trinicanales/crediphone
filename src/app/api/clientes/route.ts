@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
 import { getClientes, createCliente } from "@/lib/db/clientes";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 
 export async function GET() {
   try {
-    const { userId, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 401 });
+    }
+    if (!tienePermiso(role, permisosExplicitos, "cliente_ver")) {
+      return NextResponse.json({ success: false, error: "No tienes permiso para: Ver clientes" }, { status: 403 });
     }
 
     // super_admin sees all (undefined = no filter); admin sees only their store
@@ -34,10 +38,13 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { userId, distribuidorId, isSuperAdmin } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId, isSuperAdmin } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 401 });
+    }
+    if (!tienePermiso(role, permisosExplicitos, "cliente_crear")) {
+      return NextResponse.json({ success: false, error: "No tienes permiso para: Crear clientes" }, { status: 403 });
     }
 
     const body = await request.json();

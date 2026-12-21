@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServicios, getServiciosActivos, createServicio } from "@/lib/db/servicios";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // GET /api/servicios
@@ -36,13 +37,13 @@ export async function GET(request: Request) {
 // POST /api/servicios — solo admin / super_admin
 export async function POST(request: Request) {
   try {
-    const { userId, role, distribuidorId } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
     }
 
-    if (!role || !["admin", "super_admin"].includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "servicio_crear")) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 });
     }
 

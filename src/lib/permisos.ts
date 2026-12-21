@@ -42,6 +42,10 @@ export type Permiso =
   | "empleado_ver"
   | "empleado_crear"
   | "empleado_editar"
+  // Clientes
+  | "cliente_ver"
+  | "cliente_crear"
+  | "cliente_editar"
   // Reparaciones
   | "reparacion_ver"
   | "reparacion_crear"
@@ -131,6 +135,16 @@ export const GRUPOS_PERMISOS: GrupoPermiso[] = [
     ],
   },
   {
+    id: "clientes",
+    label: "Clientes",
+    icono: "Users",
+    permisos: [
+      { key: "cliente_ver",    label: "Ver clientes",    desc: "Consultar y buscar clientes (también en POS, créditos y reparaciones)" },
+      { key: "cliente_crear",  label: "Crear clientes",  desc: "Dar de alta clientes nuevos" },
+      { key: "cliente_editar", label: "Editar clientes", desc: "Modificar datos de un cliente" },
+    ],
+  },
+  {
     id: "reparaciones",
     label: "Reparaciones",
     icono: "Wrench",
@@ -193,6 +207,7 @@ export const PERMISOS_ROL: Record<string, Permiso[]> = {
     "pago_registrar","pago_eliminar",
     "pos_ventas","pos_caja","pos_descuento_autorizar","pos_devolucion",
     "reporte_ver","reporte_exportar","reporte_comisiones",
+    "cliente_ver","cliente_crear","cliente_editar",
     "reparacion_ver","reparacion_crear","reparacion_editar","reparacion_eliminar",
     "servicio_crear","servicio_editar",
     "compra_crear","compra_aprobar",
@@ -205,17 +220,23 @@ export const PERMISOS_ROL: Record<string, Permiso[]> = {
     "inventario_verificar","inventario_ubicaciones",
     "credito_crear",
     "pos_ventas","pos_caja","pos_devolucion",
-    "reparacion_ver",
+    "cliente_ver","cliente_crear","cliente_editar",
+    // Hoy un vendedor ya crea y edita órdenes (las reglas finas por rol siguen dentro de la API)
+    "reparacion_ver","reparacion_crear","reparacion_editar",
   ],
 
   cobrador: [
     "credito_cartera_vencida",
     "pago_registrar",
     "reporte_ver",
+    "cliente_ver","cliente_crear","cliente_editar",
+    // Hoy un cobrador ya puede listar/crear/editar órdenes por la API
+    "reparacion_ver","reparacion_crear","reparacion_editar",
   ],
 
   tecnico: [
-    "reparacion_ver","reparacion_editar",
+    "cliente_ver","cliente_crear","cliente_editar", // decisión de Trini: los técnicos conservan editar clientes
+    "reparacion_ver","reparacion_crear","reparacion_editar",
   ],
 };
 

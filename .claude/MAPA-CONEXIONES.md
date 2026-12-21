@@ -69,3 +69,9 @@ Clientes + puntos de lealtad · créditos/cobranza/apartados (apartados incomple
 
 ## 8. Mapa completo y automático (2026-11-11)
 Para ver TODO (páginas↔APIs↔tablas, espejos, errores con evidencia, lo desconectado) leer `.claude/mapa/MAPA-SISTEMA-2026-11-11.md`. Herramienta de impacto: `node scripts/mapa-sistema.js --impacto <tabla|/api/ruta|tabla.columna>` (en Git Bash anteponer `MSYS_NO_PATHCONV=1` si la ruta empieza con `/`).
+
+## Permisos de empleados conectados (2026-12-21, fases 0-2)
+- Fuente: `src/lib/permisos.ts` (37 permisos, defaults por rol = lo que cada rol ya podia hacer). Ajustes por empleado: tabla `permisos_empleado`.
+- Servidor: `requierePermiso()` (guard.ts) o `tienePermiso(role, permisosExplicitos, permiso)` con `getAuthContext()`. Navegador: `usePermiso()` / `<Puede>` (leen `/api/auth/me` -> `user.permisos`).
+- Conectados: producto_eliminar/importar, inventario_alertas/ubicaciones/verificar (+importar Excel), cliente_ver/crear/editar (`/api/clientes`, `/api/clientes/[id]` GET y PUT), reparacion_ver/crear/editar (`/api/reparaciones` GET/POST y `/api/reparaciones/[id]` PUT; las reglas por rol dentro del PUT siguen), servicio_crear/editar.
+- Apagar `cliente_ver` rompe buscar cliente en POS, creditos, pagos, reparaciones (ModalOrden/OrdenDrawer) y Centro de Mensajes: todos usan `GET /api/clientes`.

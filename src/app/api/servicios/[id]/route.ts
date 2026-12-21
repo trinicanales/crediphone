@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServicioById, updateServicio, deleteServicio } from "@/lib/db/servicios";
 import { getAuthContext } from "@/lib/auth/server";
+import { tienePermiso } from "@/lib/permisos";
 
 // GET /api/servicios/[id]
 export async function GET(
@@ -37,13 +38,13 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId, role, distribuidorId } = await getAuthContext();
+    const { userId, role, permisosExplicitos, distribuidorId } = await getAuthContext();
 
     if (!userId) {
       return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
     }
 
-    if (!role || !["admin", "super_admin"].includes(role)) {
+    if (!tienePermiso(role, permisosExplicitos, "servicio_editar")) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 });
     }
 
