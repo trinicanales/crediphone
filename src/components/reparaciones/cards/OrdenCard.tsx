@@ -242,8 +242,9 @@ export function OrdenCard({
       return;
     }
     const result = await onCambiarEstado(orden, nuevoEstado, extra);
-    // result === undefined significa que el padre no devuelve bool (ej. modal crítico)
-    if (result === undefined || result === true) {
+    // result === undefined: el padre abrió un modal de confirmación (ej. no reparable); ese modal ofrece el mensaje al confirmar.
+    // Solo se ofrece aquí cuando el cambio ya quedó guardado (true).
+    if (result === true) {
       ofrecerMensajeEstado(orden, nuevoEstado);
     }
   }

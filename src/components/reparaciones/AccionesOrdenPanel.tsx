@@ -77,6 +77,15 @@ function getAcciones(
           variant: "accent",
         },
         {
+          id: "cliente_en_tienda_aprobo",
+          label: "Cliente en tienda dio permiso",
+          icon: CheckCircle2,
+          tipo: "cambiar_estado",
+          payload: { estado: "aprobado", aprobacionPresencial: true },
+          variant: "success",
+        },
+
+        {
           id: "enviar_presupuesto",
           label: "Enviar presupuesto",
           icon: Send,
@@ -326,6 +335,13 @@ export function AccionesOrdenPanel({
           // Interceptar: mostrar checklist QA antes de confirmar
           setMostrarQA(true);
         } else if (accion.payload?.estado) {
+          if (accion.payload.aprobacionPresencial) {
+            // Queda registrado quién confirmó y que el cliente estaba en tienda: pedir confirmación explícita.
+            const ok = window.confirm(
+              `¿Confirmas que el cliente está en la tienda y autorizó continuar con la orden ${orden.folio}?\n\nQuedará registrado con tu usuario y la fecha.`
+            );
+            if (!ok) break;
+          }
           const extra = accion.payload.aprobacionPresencial ? { aprobacionPresencial: true } : undefined;
           onCambiarEstado(accion.payload.estado, extra);
         }

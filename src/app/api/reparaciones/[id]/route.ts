@@ -388,6 +388,33 @@ export async function PUT(
         body.aprobacionPresencial === true
       );
 
+      // Aprobación presencial: dejar constancia en el historial de quién la confirmó (el trigger solo pone "Estado actualizado").
+      if (body.aprobacionPresencial === true && body.estado === "aprobado") {
+        try {
+          const supabaseP = createAdminClient();
+          const { data: quien } = await supabaseP.from("users").select("name").eq("id", userId).maybeSingle();
+          const { data: fila } = await supabaseP
+            .from("historial_estado_orden")
+            .select("id")
+            .eq("orden_id", id)
+            .eq("estado_nuevo", "aprobado")
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (fila?.id) {
+            await supabaseP
+              .from("historial_estado_orden")
+              .update({
+                comentario: `Aprobación presencial: el cliente estaba en la tienda y dio su permiso. Confirmado por ${quien?.name ?? "usuario"}.`,
+                usuario_id: userId,
+              })
+              .eq("id", fila.id);
+          }
+        } catch (apErr) {
+          console.error("[aprobacion-presencial] No se pudo registrar la constancia (no bloquea):", apErr);
+        }
+      }
+
       // BUG-TRACK-001: Generar token de tracking si no existe para cualquier estado activo.
       // "presupuesto" ya crea el token via notificarCambioEstado → excluirlo para evitar duplicados.
       // "recibido", "cancelado", "no_reparable" → no necesitan tracking.

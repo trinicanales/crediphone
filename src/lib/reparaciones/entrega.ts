@@ -321,6 +321,15 @@ export async function entregarOrdenCompleta(p: EntregaCompletaParams): Promise<E
       usuario_id: p.userId,
     });
 
+    // Términos y Condiciones 7.5: las contraseñas, patrones y cuentas del equipo se eliminan al entregar.
+    // Va al FINAL (después de todo lo que puede fallar). Si falla el borrado NO se revierte la entrega:
+    // se registra el error para revisarlo a mano. Una garantía posterior crea una orden nueva donde se piden otra vez.
+    const { error: borradoError } = await supabase
+      .from("ordenes_reparacion")
+      .update({ patron_desbloqueo: null, password_dispositivo: null, cuentas_dispositivo: [] })
+      .eq("id", p.ordenId);
+    if (borradoError) console.error(`[entrega] No se pudieron borrar las credenciales del equipo de ${p.folio}:`, borradoError.message);
+
     return {
       ok: true,
       costosPiezas: efectos.costosPiezas,

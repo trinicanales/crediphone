@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getConfiguracion } from "@/lib/db/configuracion";
+import { enlacePublicoVigente } from "@/lib/reparaciones/vigencia-qr";
 
 const MAX_INTENTOS = 5;
 const BLOQUEO_MIN = 15;
@@ -49,7 +50,7 @@ export async function POST(
 
     const { data: orden } = await supabase
       .from("ordenes_reparacion")
-      .select("id, distribuidor_id, cliente:clientes(telefono)")
+      .select("id, estado, fecha_entregado, distribuidor_id, cliente:clientes(telefono)")
       .eq("folio", folio)
       .maybeSingle();
 
@@ -72,6 +73,10 @@ export async function POST(
         { success: false, message: "Los dígitos no coinciden" },
         { status: 403 }
       );
+    }
+
+    if (!enlacePublicoVigente((orden as any).estado, (orden as any).fecha_entregado)) {
+      return NextResponse.json({ success: false, message: "Este enlace ya no está disponible" }, { status: 410 });
     }
 
     const { data: tokenData } = await supabase
@@ -188,6 +193,18 @@ export async function GET(
       .select("estado_nuevo, estado_anterior, created_at")
       .eq("orden_id", orden.id)
       .order("created_at", { ascending: true });
+
+    // QR apagado: una orden cerrada deja de consultarse por folio a los 90 días (entrega, cancelación o dictamen).
+    const fechaCierre =
+      orden.estado === "entregado"
+        ? (orden as any).fecha_entregado ?? (historial ?? []).at(-1)?.created_at
+        : (historial ?? []).at(-1)?.created_at;
+    if (!enlacePublicoVigente(orden.estado, fechaCierre)) {
+      return NextResponse.json(
+        { success: false, message: "Este enlace de seguimiento ya no está disponible. Comunícate con la tienda si necesitas tu información." },
+        { status: 410 }
+      );
+    }
 
     // Anticipos vigentes (pendientes + aplicados; los devueltos no cuentan) y garantía
     const { data: anticiposDb } = await supabase
