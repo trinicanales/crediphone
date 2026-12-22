@@ -34,6 +34,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { PanelPendientes } from "@/components/dashboard/PanelPendientes";
 import { OrdenDrawer } from "@/components/reparaciones/drawer/OrdenDrawer";
 import { ModalOrden } from "@/components/reparaciones/ModalOrden";
 import type { OrdenReparacionDetallada } from "@/types";
@@ -737,6 +738,7 @@ export function DashboardEjecutivo() {
 
       {/* ── Por aprobar: cambios de precio, depósitos y descuentos (se oculta si no hay nada) ── */}
       <PorAprobar />
+      <PanelPendientes />
 
       {/* ── Zona 2+3: Grid principal ── */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">

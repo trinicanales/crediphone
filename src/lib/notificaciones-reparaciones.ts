@@ -82,9 +82,22 @@ export async function notificarCambioEstado(
 
     // Resolver IDs de admin del distribuidor (una sola vez, reutilizado en el loop)
     let adminIds: string[] = [];
-    const necesitaAdmin = config.destinos.some((d) => d.tipo === "admin");
+    // Un destino "tecnico" sin técnico asignado se reencamina a los admins (antes la notificación se perdía sin destinatario)
+    const necesitaAdmin = config.destinos.some((d) => d.tipo === "admin" || d.tipo === "tecnico");
     if (necesitaAdmin) {
       adminIds = await getAdminIdsParaNotificar(orden.distribuidorId ?? undefined).catch(() => []);
+    }
+
+    // Vendedores activos del distribuidor (solo vendedores: los admins ya se resuelven aparte)
+    let vendedorIds: string[] = [];
+    if (config.destinos.some((d) => d.tipo === "vendedor") && orden.distribuidorId) {
+      const { data: vend } = await supabase
+        .from("users")
+        .select("id")
+        .eq("distribuidor_id", orden.distribuidorId)
+        .eq("role", "vendedor")
+        .eq("activo", true);
+      vendedorIds = (vend ?? []).map((u: { id: string }) => u.id);
     }
 
     for (const destino of config.destinos) {
@@ -96,7 +109,19 @@ export async function notificarCambioEstado(
             ? generarMensajeListoEntrega(orden, pdfUrlListoEntrega, diasGarantiaListoEntrega)
             : config.generarMensaje(orden, notas);
 
-        if (destino.tipo === "admin" && adminIds.length > 0) {
+        if (destino.tipo === "vendedor") {
+          for (const vendedorId of vendedorIds) {
+            await crearNotificacionReparacion({
+              ordenId: orden.id,
+              destinatarioId: vendedorId,
+              tipo: config.tipoNotificacion,
+              canal: destino.canal,
+              mensaje,
+              folio: orden.folio,
+            });
+            notificaciones.push({ id: vendedorId, tipo: config.tipoNotificacion, canal: destino.canal, mensaje });
+          }
+        } else if ((destino.tipo === "admin" || (destino.tipo === "tecnico" && !orden.tecnicoId)) && adminIds.length > 0) {
           // BUG FIX: Antes destinatarioId era undefined para admins → notif se perdía.
           // Ahora creamos una notificación por cada admin del distribuidor.
           for (const adminId of adminIds) {
@@ -199,6 +224,8 @@ export async function notificarCambioEstado(
       if (d.canal !== "sistema") continue;
       if (d.tipo === "tecnico" && orden.tecnicoId) idsParaPush.push(orden.tecnicoId);
       if (d.tipo === "admin") idsParaPush.push(...adminIds); // BUG FIX: admin push funcionando
+      if (d.tipo === "tecnico" && !orden.tecnicoId) idsParaPush.push(...adminIds);
+      if (d.tipo === "vendedor") idsParaPush.push(...vendedorIds);
     }
 
     if (idsParaPush.length > 0) {
@@ -217,7 +244,7 @@ export async function notificarCambioEstado(
 interface ConfigNotificacion {
   tipoNotificacion: TipoNotificacionReparacion;
   destinos: Array<{
-    tipo: "cliente" | "tecnico" | "admin";
+    tipo: "cliente" | "tecnico" | "admin" | "vendedor";
     canal: "whatsapp" | "sistema";
   }>;
   generarMensaje: (orden: OrdenReparacionDetallada, notas?: string) => string;
@@ -231,7 +258,7 @@ function getConfiguracionNotificacion(
   > = {
     diagnostico: {
       tipoNotificacion: "orden_actualizada",
-      destinos: [{ tipo: "admin", canal: "sistema" }],
+      destinos: [], // sin aviso interno: era ruido para admin (Fase A, 2026-12-21)
       generarMensaje: (orden) =>
         `Orden ${orden.folio}: Diagnóstico iniciado para ${orden.marcaDispositivo} ${orden.modeloDispositivo}`,
     },
@@ -244,7 +271,11 @@ function getConfiguracionNotificacion(
 
     aprobado: {
       tipoNotificacion: "orden_actualizada",
-      destinos: [{ tipo: "tecnico", canal: "sistema" }],
+      destinos: [
+        { tipo: "tecnico", canal: "sistema" },
+        { tipo: "vendedor", canal: "sistema" },
+        { tipo: "admin", canal: "sistema" },
+      ],
       generarMensaje: (orden) =>
         `Orden ${orden.folio} APROBADA: ${orden.marcaDispositivo} ${orden.modeloDispositivo} - Cliente autorizó la reparación. Presupuesto: $${(orden.costoTotal || 0).toFixed(2)}`,
     },
@@ -273,7 +304,11 @@ function getConfiguracionNotificacion(
 
     listo_entrega: {
       tipoNotificacion: "orden_lista_entrega",
-      destinos: [{ tipo: "cliente", canal: "whatsapp" }],
+      destinos: [
+        { tipo: "cliente", canal: "whatsapp" },
+        { tipo: "vendedor", canal: "sistema" },
+        { tipo: "admin", canal: "sistema" },
+      ],
       generarMensaje: (orden) => generarMensajeListoEntrega(orden),
     },
 
@@ -297,6 +332,7 @@ function getConfiguracionNotificacion(
       destinos: [
         { tipo: "cliente", canal: "whatsapp" },
         { tipo: "tecnico", canal: "sistema" },
+        { tipo: "admin", canal: "sistema" },
       ],
       generarMensaje: (orden, notas) =>
         generarMensajeCancelacion(orden, notas),

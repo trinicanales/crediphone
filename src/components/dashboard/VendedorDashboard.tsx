@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useAuth } from "@/components/AuthProvider";
+import { PanelPendientes } from "@/components/dashboard/PanelPendientes";
 import { BannerInventarioSemanal } from "@/components/inventario/BannerInventarioSemanal";
 import { formatMXNDec as fmt } from "@/lib/format";
 
@@ -101,6 +102,8 @@ export function VendedorDashboard() {
     <div className="p-6 lg:p-8 pb-24">
       {/* Recordatorio inventario semanal (mié-sáb) */}
       <BannerInventarioSemanal />
+
+      <PanelPendientes />
 
       {/* Header */}
       <div className="mb-8 flex items-start justify-between flex-wrap gap-4">

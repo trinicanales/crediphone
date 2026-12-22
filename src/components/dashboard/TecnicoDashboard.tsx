@@ -8,6 +8,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { PanelPendientes } from "@/components/dashboard/PanelPendientes";
 import { Wrench, Clock, CheckCircle2, AlertCircle, Star, Package, MessageSquare } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useAuth } from "@/components/AuthProvider";
@@ -121,6 +122,7 @@ export function TecnicoDashboard() {
 
   return (
     <div className="p-6 lg:p-8 pb-24">
+      <PanelPendientes />
       {/* Header */}
       <div className="mb-8 flex items-start justify-between flex-wrap gap-4">
         <div>

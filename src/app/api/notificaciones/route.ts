@@ -6,6 +6,7 @@ import {
 } from "@/lib/notificaciones-reparaciones";
 import { marcarNotificacionComoLeida } from "@/lib/db/notificaciones";
 import { requireAuth } from "@/lib/auth/guard";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * GET /api/notificaciones
@@ -78,7 +79,8 @@ export async function PUT(request: Request) {
     const body = await request.json();
 
     if (body.marcarTodas && body.usuario_id) {
-      await marcarTodasComoLeidas(body.usuario_id);
+      // Solo se pueden marcar las propias (super_admin puede indicar otro usuario)
+      await marcarTodasComoLeidas(auth.isSuperAdmin ? body.usuario_id : auth.userId);
       return NextResponse.json({
         success: true,
         message: "Todas las notificaciones marcadas como leídas",
@@ -86,6 +88,17 @@ export async function PUT(request: Request) {
     }
 
     if (body.id) {
+      if (!auth.isSuperAdmin) {
+        const { data: propia } = await createAdminClient()
+          .from("notificaciones")
+          .select("id")
+          .eq("id", body.id)
+          .eq("destinatario_id", auth.userId)
+          .maybeSingle();
+        if (!propia) {
+          return NextResponse.json({ success: false, error: "Notificación no encontrada" }, { status: 404 });
+        }
+      }
       await marcarNotificacionComoLeida(body.id);
       return NextResponse.json({
         success: true,
