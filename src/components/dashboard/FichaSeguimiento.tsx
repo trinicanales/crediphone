@@ -13,7 +13,7 @@ import { MessageCircle, Phone, Copy, Check, ExternalLink, History } from "lucide
 import { Modal } from "@/components/ui/Modal";
 import { StepperReparacion } from "@/components/reparaciones/StepperReparacion";
 import type { OrdenReparacionDetallada } from "@/types";
-import { construirMensaje, plantillaSeguimiento, PLANTILLAS_BORRADOR_LEGAL, DIAS_SIN_CARGO, type DatosMensaje } from "@/lib/reparaciones/plantillas-whatsapp";
+import { construirMensaje, plantillaSeguimiento, DIAS_SIN_CARGO, type DatosMensaje } from "@/lib/reparaciones/plantillas-whatsapp";
 import { datosMensajeDesdeOrden } from "@/lib/reparaciones/datos-mensaje";
 import { totalACobrar } from "@/lib/reparaciones/saldo";
 
@@ -62,9 +62,7 @@ function guiaDeAccion(estado: string, dias: number, saldo: number): { texto: str
       : { texto: "El cliente aún no autoriza. Mándale el recordatorio y dale la opción de decidir desde su enlace.", tono: "media" };
   }
   const cobro = saldo > 0 ? ` Al recogerlo debe pagar ${dinero(saldo)}.` : " Ya está pagado: solo debe pasar por él.";
-  if (dias >= 90) return { texto: `Más de 90 días. Insiste por todos los medios y deja constancia de cada intento. No se dispone del equipo sin la validación del abogado.${cobro}`, tono: "alta" };
-  if (dias >= 60) return { texto: `Más de 60 días sin recoger. Llama además de escribir y registra cada intento.${cobro}`, tono: "alta" };
-  if (dias >= DIAS_SIN_CARGO) return { texto: `Venció el plazo de ${DIAS_SIN_CARGO} días sin cargo. Manda el aviso formal e intenta llamar.${cobro}`, tono: "alta" };
+  if (dias >= DIAS_SIN_CARGO) return { texto: `Venció el plazo de ${DIAS_SIN_CARGO} días sin cargo. Manda el aviso e intenta llamar; anota cada intento.${cobro}`, tono: "alta" };
   if (dias >= 15) return { texto: `Lleva ${dias} días listo; aún está dentro del plazo sin cargo. Invítalo a pasar.${cobro}`, tono: "media" };
   return { texto: `Recién listo. Avísale que ya puede pasar.${cobro}`, tono: "info" };
 }
@@ -160,7 +158,6 @@ export function FichaSeguimiento({ ordenId, dias, onClose, onAvisado }: Props) {
   const telefono = (orden?.clienteTelefono ?? "").replace(/\D/g, "");
   const nombre = orden ? `${orden.clienteNombre ?? ""} ${orden.clienteApellido ?? ""}`.trim() : "";
   const guia = orden ? guiaDeAccion(orden.estado, dias, saldo) : null;
-  const esBorradorLegal = !!clave && PLANTILLAS_BORRADOR_LEGAL.includes(clave);
 
   async function registrar(plantilla: string, notas?: string) {
     try {
@@ -256,11 +253,6 @@ export function FichaSeguimiento({ ordenId, dias, onClose, onAvisado }: Props) {
                   </button>
                 )}
               </div>
-              {esBorradorLegal && (
-                <p className="text-xs" style={{ color: "var(--color-warning-text)" }}>
-                  Este texto es borrador: espera la validación del abogado.
-                </p>
-              )}
               <textarea
                 value={mensaje}
                 onChange={(e) => setMensajeEditado(e.target.value)}
