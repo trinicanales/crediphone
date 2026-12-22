@@ -1644,7 +1644,7 @@ export default function TrackingPublicoPage() {
                   </p>
                   <p className="text-xs mt-1" style={{ color: esCobro ? "var(--color-danger-text, var(--color-danger))" : "var(--color-warning-text)", opacity: 0.9 }}>
                     {esCobro
-                      ? `Cargo acumulado estimado: $${cobro.toFixed(2)} MXN. Conforme a la LFPC Art. 63, a los 90 días el equipo puede ser dispuesto para recuperar costos.`
+                      ? `Cargo acumulado estimado: $${cobro.toFixed(2)} MXN. Conforme a los términos de tu orden de servicio, a los 90 días el equipo puede quedar sujeto a disposición para recuperar costos.`
                       : `Tienes ${diasRestantes} día(s) más para recoger tu equipo sin cargo de almacenaje. Después del día 30 se aplica una tarifa diaria.`}
                   </p>
                 </div>

@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Shield, Clock, Wrench, AlertTriangle, Lock, Phone, FileText, CheckCircle, Monitor } from "lucide-react";
 import { getConfiguracion } from "@/lib/db/configuracion";
+import { VERSION_TERMINOS, FECHA_VERSION_TERMINOS } from "@/lib/legal/terminos";
 
 export const metadata: Metadata = {
   title: "Términos y Condiciones — Servicio de Reparación",
   description:
-    "Términos y condiciones del servicio de reparación. Política de garantía, privacidad y condiciones de servicio conforme a la LFPC y NOM-024-SCFI-2013.",
+    "Términos y condiciones del servicio de reparación. Política de garantía, privacidad y condiciones de servicio. Versión 1.1.",
 };
 
 /* ── Componentes de estructura ───────────────────────────────────────────── */
@@ -150,7 +151,7 @@ export default async function TerminosPage({
     }
   }
 
-  const fechaActualizacion = new Date().toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
+  const fechaActualizacion = FECHA_VERSION_TERMINOS;
 
   return (
     <div className="min-h-screen app-bg py-10 px-4">
@@ -181,11 +182,11 @@ export default async function TerminosPage({
             {nombreEmpresa} — Servicio de Reparación
           </p>
           <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-            Última actualización: {fechaActualizacion}
+            Versión {VERSION_TERMINOS} · Última actualización: {fechaActualizacion}
           </p>
           <p className="text-xs mt-1" style={{ color: "var(--color-text-muted)" }}>
-            Conforme a la Ley Federal de Protección al Consumidor (LFPC) · NOM-024-SCFI-2013 ·
-            Ley Federal de Protección de Datos Personales en Posesión de Particulares (LFPDPPP)
+            Conforme a la Ley Federal de Protección al Consumidor (LFPC) · NOM-174-SCFI-2007 (información en servicios) ·
+            Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP)
           </p>
         </div>
 
@@ -200,7 +201,7 @@ export default async function TerminosPage({
           />
           <Item
             numero={2}
-            texto="El cliente declara ser propietario legítimo del equipo entregado o contar con autorización expresa del propietario, asumiendo plena responsabilidad legal por dicha declaración (Art. 1794, Código Civil Federal)."
+            texto="El cliente declara ser propietario legítimo del equipo entregado o contar con autorización expresa del propietario, asumiendo plena responsabilidad legal por dicha declaración."
           />
           <Item
             numero={3}
@@ -223,7 +224,7 @@ export default async function TerminosPage({
           />
           <Item
             numero={2}
-            texto={`Una vez concluido el diagnóstico, ${nombreEmpresa} emite un presupuesto detallado con el costo total de la reparación. El cliente debe aprobar o rechazar el presupuesto dentro de los 3 días hábiles siguientes a su notificación.`}
+            texto={`Una vez concluido el diagnóstico, ${nombreEmpresa} emite un presupuesto detallado con el costo total de la reparación (LFPC Art. 59). El cliente debe aprobar o rechazar el presupuesto dentro de los 3 días hábiles siguientes a su notificación.`}
           />
           <Item
             numero={3}
@@ -241,7 +242,7 @@ export default async function TerminosPage({
           icono={<Shield className="w-5 h-5" />}
           titulo="3. Garantía del Servicio"
         >
-          <Destacado texto={`Garantía de 90 días naturales sobre la mano de obra realizada, conforme al Art. 76 bis de la Ley Federal de Protección al Consumidor (LFPC), vigente ${new Date().getFullYear()}.`} />
+          <Destacado texto={`Garantía de 90 días naturales sobre la mano de obra realizada, otorgada por ${nombreEmpresa} e indicada en la orden de servicio.`} />
           <Item
             numero={1}
             texto={`La garantía cubre exclusivamente la mano de obra correspondiente al servicio realizado y las piezas instaladas por ${nombreEmpresa} durante la reparación.`}
@@ -436,7 +437,7 @@ export default async function TerminosPage({
           />
           <Item
             numero={2}
-            texto={`Los equipos con daño previo por contacto con líquidos (agua, refrescos, sudor, etc.) presentan corrosión interna que puede progresar de forma imprevisible. ${nombreEmpresa} no responde por fallas adicionales derivadas de dicho daño preexistente (NOM-024-SCFI-2013).`}
+            texto={`Los equipos con daño previo por contacto con líquidos (agua, refrescos, sudor, etc.) presentan corrosión interna que puede progresar de forma imprevisible. ${nombreEmpresa} no responde por fallas adicionales derivadas de dicho daño preexistente.`}
           />
           <Item
             numero={3}
@@ -475,7 +476,7 @@ export default async function TerminosPage({
           />
           <Item
             numero={5}
-            texto={`${nombreEmpresa} emite comprobante de pago por cada transacción realizada. El cliente puede solicitar factura fiscal con su RFC al momento del pago.`}
+            texto={`${nombreEmpresa} emite comprobante de pago por cada transacción realizada y, por los trabajos, un comprobante con el detalle de piezas, refacciones y mano de obra (LFPC Art. 62). El cliente puede solicitar factura fiscal con su RFC al momento del pago.`}
           />
         </SeccionCard>
 
@@ -485,7 +486,7 @@ export default async function TerminosPage({
           titulo="7. Privacidad y Protección de Datos"
         >
           <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--color-text-muted)" }}>
-            Conforme a la Ley Federal de Protección de Datos Personales en Posesión de Particulares (LFPDPPP)
+            Conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP, vigente desde marzo de 2025)
           </p>
           <Item
             numero={1}
@@ -579,7 +580,7 @@ export default async function TerminosPage({
         {/* ── Footer legal ─────────────────────────────────────────── */}
         <div className="text-center pb-4 space-y-1">
           <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-            Términos conforme a LFPC · NOM-024-SCFI-2013 · LFPDPPP · Código Civil Federal
+            Términos conforme a LFPC · NOM-174-SCFI-2007 · LFPDPPP
           </p>
           <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
             © {new Date().getFullYear()} {nombreEmpresa} — Todos los derechos reservados

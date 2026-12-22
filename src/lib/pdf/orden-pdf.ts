@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
+import { VERSION_TERMINOS } from "@/lib/legal/terminos";
 
 /* ──────────────────────────────────────────────────────────────────────────
    ORDEN DE REPARACIÓN / CONTRATO DE SERVICIO — CREDIPHONE
@@ -153,10 +154,10 @@ function buildTerms(cond: unknown, imei?: string, empresa = "CREDIPHONE"): strin
 
   const terms: string[] = [
     `Propiedad y datos: El cliente declara ser propietario legítimo del equipo. ${empresa} no se responsabiliza por pérdida de datos; se recomienda respaldo previo.`,
-    `Garantía: 90 días naturales sobre mano de obra (LFPC Art. 76 bis); pantallas Incell: 30 días. No aplica por golpes, líquidos ni mal uso posteriores al servicio.`,
+    `Garantía: 90 días naturales sobre mano de obra; pantallas Incell: 30 días. No aplica por golpes, líquidos ni mal uso posteriores al servicio.`,
     "Diagnóstico: Si el cliente rechaza el presupuesto, el equipo se devuelve en el estado recibido. Al aprobar, autoriza expresamente los trabajos y el costo indicado.",
-    `Resguardo y recolección (LFPC Art. 63): El cliente tiene 30 días naturales a partir de la notificación de equipo listo para recogerlo sin cargo adicional. Transcurrido dicho plazo se aplicará una tarifa de almacenaje diaria. A los 90 días sin reclamación, ${empresa} podrá disponer del equipo para recuperar costos. El cliente acepta estas condiciones al firmar.`,
-    "T&C completos disponibles en el código QR de este documento.",
+    `Resguardo y recolección: El cliente tiene 30 días naturales a partir de la notificación de equipo listo para recogerlo sin cargo adicional. Transcurrido dicho plazo se aplicará una tarifa de almacenaje diaria. A los 90 días sin reclamación, ${empresa} podrá disponer del equipo para recuperar costos. El cliente acepta estas condiciones al firmar.`,
+    `T&C completos (versión ${VERSION_TERMINOS}) disponibles en el código QR de este documento.`,
   ];
 
   const extras: string[] = [];
@@ -278,8 +279,8 @@ export async function generarOrdenPDF(
   let qrTrackData = "";
   let qrTermsData = "";
   try {
-    qrTrackData = await QRCode.toDataURL(trackingUrl, { width: 140, margin: 3, errorCorrectionLevel: "M" });
-    qrTermsData = await QRCode.toDataURL(terminosUrl,  { width: 70,  margin: 3, errorCorrectionLevel: "M" });
+    qrTrackData = await QRCode.toDataURL(trackingUrl, { width: 300, margin: 3, errorCorrectionLevel: "M" });
+    qrTermsData = await QRCode.toDataURL(terminosUrl,  { width: 300, margin: 3, errorCorrectionLevel: "M" });
   } catch { /* continuar sin QR */ }
 
   const doc = new jsPDF({ format: "letter", unit: "mm" });
@@ -287,7 +288,7 @@ export async function generarOrdenPDF(
 
   /* ── 1. ENCABEZADO ────────────────────────────────────────────────────── */
   const QR_BIG   = 30;
-  const QR_SMALL = 20;
+  const QR_SMALL = 26;
   const QR_GAP   = 10;
   const qrBigX   = PW - MR - QR_BIG;
   const qrSmallX = qrBigX - QR_SMALL - QR_GAP;
@@ -519,7 +520,8 @@ export async function generarOrdenPDF(
       y1 += efLines.length * 3.8 + 1;
     }
 
-    if (orden.patron_desbloqueo || orden.password_dispositivo) {
+    // Tras la entrega ya no se imprimen contraseñas/patrones (se borran al entregar)
+    if ((orden.patron_desbloqueo || orden.password_dispositivo) && orden.estado !== "entregado") {
       y1 = sectionLabel(doc, "Acceso al Dispositivo", c1, y1);
       if (orden.patron_desbloqueo)    y1 = dataRow(doc, "Patrón:",     orden.patron_desbloqueo,    c1, y1, colW);
       if (orden.password_dispositivo) y1 = dataRow(doc, "Contraseña:", orden.password_dispositivo, c1, y1, colW);

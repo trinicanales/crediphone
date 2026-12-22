@@ -42,10 +42,10 @@ function buildMensaje(
   tarifaDiaria: number
 ): string {
   if (dias >= 90) {
-    return `Estimado/a ${clienteNombre},\n\nTe notificamos que tu equipo con folio *${folio}* lleva *${dias} días* en CREDIPHONE sin ser recogido.\n\nConforme a la LFPC Art. 63, hemos iniciado el proceso de disposición del equipo para recuperar costos ($${cobro.toFixed(2)}).\n\nContáctanos a la brevedad.\n\n*CREDIPHONE*`;
+    return `Estimado/a ${clienteNombre},\n\nTe notificamos que tu equipo con folio *${folio}* lleva *${dias} días* en CREDIPHONE sin ser recogido.\n\nConforme a los términos de tu orden de servicio, el equipo puede quedar sujeto a un proceso de disposición para recuperar costos ($${cobro.toFixed(2)}).\n\nContáctanos a la brevedad.\n\n*CREDIPHONE*`;
   }
   if (dias >= 60) {
-    return `Estimado/a ${clienteNombre},\n\nTu equipo *${folio}* lleva *${dias} días* en nuestro establecimiento. ⚠️\n\nCobro acumulado: *$${cobro.toFixed(2)}* ($${tarifaDiaria}/día).\n\nEn 30 días más iniciaremos proceso de disposición (LFPC Art. 63).\n\n*CREDIPHONE*`;
+    return `Estimado/a ${clienteNombre},\n\nTu equipo *${folio}* lleva *${dias} días* en nuestro establecimiento. ⚠️\n\nCobro acumulado: *$${cobro.toFixed(2)}* ($${tarifaDiaria}/día).\n\nConforme a los términos de tu orden de servicio, el equipo podrá quedar sujeto a disposición si no se recoge.\n\n*CREDIPHONE*`;
   }
   if (dias >= 30) {
     return `Hola ${clienteNombre} 👋\n\nTu equipo *${folio}* lleva *${dias} días* listo para recoger en CREDIPHONE.\n\nSe están aplicando cargos de almacenaje de $${tarifaDiaria}/día. Total acumulado: *$${cobro.toFixed(2)}*.\n\nPasa a recogerlo pronto. 🙏`;

@@ -5,7 +5,7 @@
  * Muestra días transcurridos, rango de alerta, cobro acumulado y
  * permite enviar recordatorios por WhatsApp con un clic.
  *
- * Marco legal: LFPC Art. 63 / Código de Comercio Art. 373-374
+ * Base: términos aceptados por el cliente en la orden de servicio (pendiente de validación del abogado)
  * Ruta: /dashboard/almacenaje
  */
 
@@ -93,10 +93,10 @@ function buildWAMessage(orden: OrdenAlmacenaje): string {
   const { folio, clienteNombre, diasTranscurridos, cobroPendiente, tarifaDiaria } = orden;
 
   if (diasTranscurridos >= 90) {
-    return `Estimado/a ${clienteNombre},\n\nTe notificamos que tu equipo con folio *${folio}* lleva *${diasTranscurridos} días* en nuestro establecimiento sin ser recogido.\n\nConforme a nuestros Términos de Servicio (LFPC Art. 63), hemos iniciado el proceso de disposición del equipo para recuperar los costos de almacenaje acumulados ($${cobroPendiente.toFixed(2)}).\n\nPor favor contáctanos a la brevedad para llegar a un acuerdo.\n\n*CREDIPHONE*`;
+    return `Estimado/a ${clienteNombre},\n\nTe notificamos que tu equipo con folio *${folio}* lleva *${diasTranscurridos} días* en nuestro establecimiento sin ser recogido.\n\nConforme a nuestros Términos de Servicio, el equipo puede quedar sujeto a un proceso de disposición para recuperar los costos de almacenaje acumulados ($${cobroPendiente.toFixed(2)}).\n\nPor favor contáctanos a la brevedad para llegar a un acuerdo.\n\n*CREDIPHONE*`;
   }
   if (diasTranscurridos >= 60) {
-    return `Estimado/a ${clienteNombre},\n\nTe informamos que tu equipo con folio *${folio}* lleva *${diasTranscurridos} días* en nuestro establecimiento. ⚠️\n\nEl cargo de almacenaje acumulado es de *$${cobroPendiente.toFixed(2)}* (tarifa: $${tarifaDiaria}/día).\n\n⚠️ Si no recoges en los próximos días iniciaremos el proceso de disposición conforme a la LFPC.\n\nContáctanos pronto. *CREDIPHONE*`;
+    return `Estimado/a ${clienteNombre},\n\nTe informamos que tu equipo con folio *${folio}* lleva *${diasTranscurridos} días* en nuestro establecimiento. ⚠️\n\nEl cargo de almacenaje acumulado es de *$${cobroPendiente.toFixed(2)}* (tarifa: $${tarifaDiaria}/día).\n\n⚠️ Si no recoges en los próximos días el equipo podrá quedar sujeto a disposición conforme a nuestros Términos de Servicio.\n\nContáctanos pronto. *CREDIPHONE*`;
   }
   if (diasTranscurridos >= 30) {
     return `Hola ${clienteNombre} 👋\n\nTu equipo con folio *${folio}* lleva *${diasTranscurridos} días* listo para recoger.\n\nA partir del día 31 se aplica una tarifa de almacenaje de $${tarifaDiaria} MXN por día. El cargo actual es de *$${cobroPendiente.toFixed(2)}*.\n\nPasa a recogerlo a la brevedad para evitar cargos adicionales. 🙏\n\n*CREDIPHONE*`;
@@ -377,7 +377,7 @@ export default function AlmacenajePage() {
             Panel de Almacenaje
           </h1>
           <p className="text-sm mt-0.5" style={{ color: "var(--color-text-muted)" }}>
-            Equipos en <em>Listo para Entrega</em> con días sin recoger — LFPC Art. 63
+            Equipos en <em>Listo para Entrega</em> con días sin recoger
           </p>
         </div>
         <button
@@ -429,7 +429,7 @@ export default function AlmacenajePage() {
               {totalCriticas} equipo(s) en situación crítica de almacenaje
             </p>
             <p className="text-xs mt-0.5" style={{ color: "var(--color-danger-text, var(--color-danger))", opacity: 0.85 }}>
-              Conforme a la LFPC Art. 63, los equipos con más de 90 días pueden ser dispuestos.
+              Según los Términos de Servicio, los equipos con más de 90 días pueden quedar sujetos a disposición; antes de actuar, consulta al abogado.
               Envía notificaciones documentadas a los clientes.
             </p>
           </div>
@@ -494,7 +494,7 @@ export default function AlmacenajePage() {
 
       {/* Nota legal al pie */}
       <p className="text-xs text-center" style={{ color: "var(--color-text-muted)" }}>
-        Marco legal: LFPC Art. 63 · Código de Comercio Art. 373-374 · Tarifa configurable en Configuración
+        Base: términos aceptados en la orden de servicio · Tarifa configurable en Configuración
       </p>
 
       {/* Modal de WA */}
