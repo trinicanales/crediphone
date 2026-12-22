@@ -4,6 +4,7 @@
  */
 
 import { OrdenReparacion, OrdenReparacionDetallada } from "@/types";
+import { totalACobrar } from "@/lib/reparaciones/saldo";
 import { diasGarantia as diasGarantiaPantalla, requiereTipoPantalla, sugerirTipoPantalla } from "@/lib/reparaciones/garantia";
 
 /**
@@ -102,7 +103,7 @@ function generarDesgloseCostos(orden: OrdenReparacion): string {
   const manoDeObraFallback = (orden as any).presupuestoManoDeObra ?? orden.costoReparacion ?? 0;
   const piezasFallback = (orden as any).presupuestoPiezas ?? orden.costoPartes ?? 0;
   const computedTotal = manoDeObraFallback + piezasFallback;
-  const total = (orden as any).presupuestoTotal ?? orden.costoTotal ?? computedTotal;
+  const total = totalACobrar(orden as any) || computedTotal;
 
   if (total > 0) {
     lineas.push(`\n💵 *TOTAL: ${fmt(total)}*`);
@@ -492,7 +493,7 @@ export function generarMensajeDescuentoRapido(
     ? `${orden.clienteNombre} ${orden.clienteApellido || ""}`.trim()
     : "Cliente";
 
-  const total = orden.costoTotal || orden.presupuestoTotal || 0;
+  const total = totalACobrar(orden as any);
   const descuento = (total * porcentaje) / 100;
   const totalConDescuento = total - descuento;
 
@@ -537,7 +538,7 @@ export function generarMensajeAvisoAlmacenaje(
     ? `${orden.clienteNombre} ${orden.clienteApellido || ""}`.trim()
     : "Cliente";
 
-  const total = orden.costoTotal || orden.presupuestoTotal || 0;
+  const total = totalACobrar(orden as any);
   const totalAnticipos = (orden as any).totalAnticipos || 0;
   const saldo = total - totalAnticipos;
 

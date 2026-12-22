@@ -345,7 +345,21 @@ export async function getOrdenReparacionDetalladaById(
   };
 
   const mapped = mapOrdenesDetalladasFromDB([ordenDetallada]);
-  return mapped[0] || null;
+  const resultado = mapped[0] || null;
+  if (resultado) {
+    // Misma regla que la lista: anticipos vigentes (pendientes + aplicados), sin los devueltos.
+    // Antes la orden individual no traía este dato y el cajón mostraba el saldo sin descontar anticipos.
+    const { data: anticiposOrden } = await supabase
+      .from("anticipos_reparacion")
+      .select("monto")
+      .eq("orden_id", resultado.id)
+      .neq("estado", "devuelto");
+    resultado.totalAnticipos = (anticiposOrden ?? []).reduce(
+      (suma: number, a: { monto: unknown }) => suma + Number(a.monto || 0),
+      0
+    );
+  }
+  return resultado;
 }
 
 /**

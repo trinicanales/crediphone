@@ -14,6 +14,7 @@
 import { createPortal } from "react-dom";
 import { X, Smartphone, CheckCircle2, Gift, MessageCircle, ExternalLink } from "lucide-react";
 import type { OrdenReparacionDetallada } from "@/types";
+import { saldoPendienteOrden } from "@/lib/reparaciones/saldo";
 
 interface Props {
   orden: OrdenReparacionDetallada;
@@ -26,7 +27,7 @@ function fmt(n: number) {
 
 export function ModalNotificarListoEntrega({ orden, onCerrar }: Props) {
   const tel = orden.clienteTelefono?.replace(/\D/g, "") ?? "";
-  const saldoPendiente = (orden.costoTotal ?? 0) - (orden.totalAnticipos ?? 0);
+  const saldoPendiente = saldoPendienteOrden(orden);
   const trabajoRealizado = orden.partesReemplazadas?.length
     ? orden.partesReemplazadas.map((p) => p.parte).join(", ")
     : orden.diagnosticoTecnico ?? orden.problemaReportado ?? "";

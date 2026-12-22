@@ -25,7 +25,7 @@ export async function GET(
         id, monto, concepto, tipo, created_at,
         orden_id,
         ordenes_reparacion!inner(folio, marca_dispositivo, modelo_dispositivo,
-          costo_total, total_anticipos,
+          costo_total, precio_total,
           clientes!inner(nombre, apellido))
       `)
       .eq("sesion_caja_id", sesionId)
@@ -55,14 +55,28 @@ export async function GET(
           folio: o?.folio ?? "",
           dispositivo: [o?.marca_dispositivo, o?.modelo_dispositivo].filter(Boolean).join(" "),
           clienteNombre: [o?.clientes?.nombre, o?.clientes?.apellido].filter(Boolean).join(" "),
-          costoTotal: Number(o?.costo_total ?? 0),
-          totalAnticipos: Number(o?.total_anticipos ?? 0),
+          costoTotal: Number(o?.precio_total) || Number(o?.costo_total) || 0,
+          totalAnticipos: 0, // se calcula abajo desde anticipos_reparacion
           ingresoNeto: 0,
           reembolsoCaja: 0,
         };
       }
       if (m.tipo === "ingreso_caja") porOrden[ordenId].ingresoNeto += Number(m.monto);
       if (m.tipo === "reembolso_caja") porOrden[ordenId].reembolsoCaja += Number(m.monto);
+    }
+
+    // La columna total_anticipos no existe en ordenes_reparacion: se suman los anticipos vigentes de cada orden
+    const idsOrdenes = Object.keys(porOrden);
+    if (idsOrdenes.length > 0) {
+      const { data: anticipos } = await supabase
+        .from("anticipos_reparacion")
+        .select("orden_id, monto")
+        .in("orden_id", idsOrdenes)
+        .neq("estado", "devuelto");
+      for (const a of anticipos ?? []) {
+        const fila = porOrden[a.orden_id as string];
+        if (fila) fila.totalAnticipos += Number(a.monto || 0);
+      }
     }
 
     const lista = Object.values(porOrden);

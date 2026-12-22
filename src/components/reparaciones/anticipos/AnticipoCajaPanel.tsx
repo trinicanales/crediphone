@@ -10,6 +10,7 @@ import type { AnticipoReparacion, OrdenReparacionDetallada, TipoPago } from "@/t
 import { mostrarComprobante } from "@/lib/print/mostrar-comprobante";
 import { SelectorTipoPantalla } from "@/components/reparaciones/SelectorTipoPantalla";
 import { diasGarantia, etiquetaPantalla, requiereTipoPantalla, sugerirTipoPantalla, type TipoPantalla } from "@/lib/reparaciones/garantia";
+import { totalACobrar } from "@/lib/reparaciones/saldo";
 import {
   DollarSign, CheckCircle2, Clock, RotateCcw,
   Banknote, ArrowUpRight, AlertTriangle, Package,
@@ -61,7 +62,7 @@ function ModalCobrarEntregar({
     .filter((a) => a.estado === "pendiente" || a.estado === "aplicado")
     .reduce((sum, a) => sum + a.monto, 0);
 
-  const costoTotal = orden.presupuestoTotal || 0;
+  const costoTotal = totalACobrar(orden);
   const saldo = Math.max(0, costoTotal - totalAnticipos);
 
   async function handleEntregar() {
@@ -342,7 +343,7 @@ export function AnticipoCajaPanel({ orden, onOrdenUpdated }: AnticipoCajaPanelPr
   const totalAnticiposDevueltos   = anticipos.filter((a) => a.estado === "devuelto").reduce((s, a) => s + a.monto, 0);
   // Total a devolver = anticipos pendientes + aplicados (el backend marca ambos como 'devuelto')
   const totalAnticiposDevolvibles = totalAnticiposPendientes + totalAnticiposAplicados;
-  const costoTotal = orden.presupuestoTotal || 0;
+  const costoTotal = totalACobrar(orden);
   const saldoPendiente = Math.max(0, costoTotal - totalAnticiposPendientes - totalAnticiposAplicados);
 
   const ESTADOS_ENTREGABLES = ["listo_entrega", "completado", "aprobado", "en_reparacion"];

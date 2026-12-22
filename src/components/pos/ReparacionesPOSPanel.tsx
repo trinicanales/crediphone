@@ -907,9 +907,9 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
               {/* Costos */}
               <div className="space-y-2 text-sm">
                 <div className="flex items-center justify-between">
-                  <span style={{ color: "var(--color-text-secondary)" }}>Costo total:</span>
+                  <span style={{ color: "var(--color-text-secondary)" }}>Total del servicio:</span>
                   <span className="font-mono font-semibold" style={{ color: "var(--color-text-primary)" }}>
-                    {fmtPrecio(orden.costoTotal)}
+                    {fmtPrecio(orden.presupuestoTotal || orden.costoTotal)}
                   </span>
                 </div>
                 {totalAnticipos > 0 && (

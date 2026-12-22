@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import type { OrdenReparacionDetallada } from "@/types";
+import { totalACobrar } from "@/lib/reparaciones/saldo";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -183,14 +184,14 @@ function Ticket({ orden, baseUrl, anticipos, nombreEmpresa }: { orden: OrdenRepa
       )}
 
       {/* Presupuesto / anticipo */}
-      {(orden.costoTotal > 0 || (orden.totalAnticipos ?? 0) > 0) && (
+      {(totalACobrar(orden) > 0 || (orden.totalAnticipos ?? 0) > 0) && (
         <>
           <div className="ticket-sep" />
           <div className="ticket-section">
-            {orden.costoTotal > 0 && (
+            {totalACobrar(orden) > 0 && (
               <div className="ticket-row">
                 <span className="ticket-key">Presupuesto:</span>
-                <span className="ticket-val ticket-bold">${Number(orden.costoTotal).toFixed(2)}</span>
+                <span className="ticket-val ticket-bold">${Number(totalACobrar(orden)).toFixed(2)}</span>
               </div>
             )}
             {(orden.totalAnticipos ?? 0) > 0 && (
@@ -212,11 +213,11 @@ function Ticket({ orden, baseUrl, anticipos, nombreEmpresa }: { orden: OrdenRepa
               </div>
             )}
             {/* Saldo pendiente */}
-            {orden.costoTotal > 0 && (orden.totalAnticipos ?? 0) > 0 &&
-              orden.costoTotal - (orden.totalAnticipos ?? 0) > 0.01 && (
+            {totalACobrar(orden) > 0 && (orden.totalAnticipos ?? 0) > 0 &&
+              totalACobrar(orden) - (orden.totalAnticipos ?? 0) > 0.01 && (
               <div className="ticket-row ticket-saldo">
                 <span className="ticket-key">Saldo pendiente:</span>
-                <span className="ticket-val ticket-bold">${(orden.costoTotal - (orden.totalAnticipos ?? 0)).toFixed(2)}</span>
+                <span className="ticket-val ticket-bold">${(totalACobrar(orden) - (orden.totalAnticipos ?? 0)).toFixed(2)}</span>
               </div>
             )}
           </div>
