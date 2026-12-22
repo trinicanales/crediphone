@@ -104,7 +104,7 @@ export function ModalCambiarEstado({
           payload: { id: ordenId, estado: nuevoEstado, notas: notas || undefined },
         });
         onSuccess();
-        onSuccessWithEstado?.(nuevoEstado, notas || undefined);
+        // Sin internet el cambio solo quedó en cola: no se ofrece el mensaje al cliente todavía
         handleClose();
         return;
       }

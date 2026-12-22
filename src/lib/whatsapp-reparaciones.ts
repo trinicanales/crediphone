@@ -4,185 +4,30 @@
  */
 
 import { OrdenReparacion, OrdenReparacionDetallada } from "@/types";
+import { construirMensaje } from "@/lib/reparaciones/plantillas-whatsapp";
+import { datosMensajeDesdeOrden } from "@/lib/reparaciones/datos-mensaje";
 import { totalACobrar } from "@/lib/reparaciones/saldo";
-import { diasGarantia as diasGarantiaPantalla, requiereTipoPantalla, sugerirTipoPantalla } from "@/lib/reparaciones/garantia";
 
 /**
- * Genera mensaje de WhatsApp para enviar presupuesto al cliente
- * @param orden - Orden de reparación con diagnóstico y costos
- * @returns Mensaje formateado para WhatsApp
+ * Genera mensaje de WhatsApp para enviar presupuesto al cliente.
+ * Delega en el catálogo único (plantillas-whatsapp.ts): el mismo texto sale desde cualquier pantalla.
+ * @param trackingUrl - enlace de seguimiento (si no se pasa, se usa el público por folio)
  */
 export function generarMensajePresupuesto(
   orden: OrdenReparacion | OrdenReparacionDetallada,
   trackingUrl?: string
 ): string {
-  const nombreCliente = "clienteNombre" in orden
-    ? `${orden.clienteNombre} ${orden.clienteApellido || ""}`.trim()
-    : "Cliente";
-
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://crediphone.com.mx";
-  const linkSeguimiento = trackingUrl || `${baseUrl}/reparacion/${orden.folio}`;
-
-  const mensaje = `
-🔧 *PRESUPUESTO DE REPARACIÓN - CREDIPHONE*
-
-Hola *${nombreCliente}*,
-
-Hemos completado el diagnóstico de tu dispositivo:
-
-📱 *Dispositivo:* ${orden.marcaDispositivo || "N/A"} ${orden.modeloDispositivo || ""}
-🆔 *Folio:* ${orden.folio}
-⚠️ *Problema reportado:* ${orden.problemaReportado || "No especificado"}
-
-🔍 *DIAGNÓSTICO TÉCNICO:*
-${orden.diagnosticoTecnico || "Pendiente de actualización"}
-
-💰 *PRESUPUESTO:*
-${generarDesgloseCostos(orden)}
-
-📅 *Tiempo estimado:* ${calcularTiempoEstimado(orden)}
-
-${
-  orden.requiereAprobacion
-    ? `⚠️ *Se requiere tu autorización para proceder con la reparación.*`
-    : `✅ *Procederemos con la reparación de inmediato.*`
-}
-
-🔗 *Seguimiento en línea:*
-${linkSeguimiento}
-
-¿Autorizas la reparación? Responde a este mensaje o ingresa al link de seguimiento.
-
-¡Gracias por tu confianza! 🤝
-📱 CREDIPHONE
-`.trim();
-
-  return mensaje;
+  return construirMensaje("presupuesto", datosMensajeDesdeOrden(orden, { enlace: trackingUrl }));
 }
 
 /**
- * Genera desglose detallado de costos
- * @param orden - Orden con información de costos
- * @returns String con desglose formateado
- */
-function generarDesgloseCostos(orden: OrdenReparacion): string {
-  const lineas: string[] = [];
-  const fmt = (n: number) => `$${n.toFixed(2)}`;
-
-  // ── Servicios cotizados (piezasCotizacion tiene prioridad)
-  const piezasCot = (orden as any).piezasCotizacion as { nombre: string; cantidad: number; precioUnitario: number; precioTotal?: number }[] | undefined;
-  if (piezasCot && piezasCot.length > 0) {
-    lineas.push(`📋 *Servicios cotizados:*`);
-    piezasCot.forEach((p) => {
-      const sub = p.precioTotal ?? p.precioUnitario * (p.cantidad ?? 1);
-      const cantLabel = (p.cantidad ?? 1) > 1 ? ` ×${p.cantidad}` : "";
-      lineas.push(`  • ${p.nombre}${cantLabel}: ${fmt(sub)}`);
-    });
-  } else {
-    // Fallback: mano de obra y partes reemplazadas por el técnico
-    const manoDeObra = (orden as any).presupuestoManoDeObra ?? orden.costoReparacion ?? 0;
-    if (manoDeObra > 0) {
-      lineas.push(`• Mano de obra: ${fmt(manoDeObra)}`);
-    }
-
-    const partes = orden.partesReemplazadas;
-    const costoPiezas = (orden as any).presupuestoPiezas ?? orden.costoPartes ?? 0;
-    if (partes && Array.isArray(partes) && partes.length > 0) {
-      lineas.push(`• Partes y refacciones:`);
-      partes.forEach((parte: any) => {
-        const subtotal = (parte.costo || 0) * (parte.cantidad || 1);
-        const cantLabel = (parte.cantidad ?? 1) > 1 ? ` ×${parte.cantidad}` : "";
-        lineas.push(`  - ${parte.parte || parte.nombre || "Parte"}${cantLabel}: ${fmt(subtotal)}`);
-      });
-    } else if (costoPiezas > 0) {
-      lineas.push(`• Partes y refacciones: ${fmt(costoPiezas)}`);
-    }
-  }
-
-  // ── Total
-  const manoDeObraFallback = (orden as any).presupuestoManoDeObra ?? orden.costoReparacion ?? 0;
-  const piezasFallback = (orden as any).presupuestoPiezas ?? orden.costoPartes ?? 0;
-  const computedTotal = manoDeObraFallback + piezasFallback;
-  const total = totalACobrar(orden as any) || computedTotal;
-
-  if (total > 0) {
-    lineas.push(`\n💵 *TOTAL: ${fmt(total)}*`);
-    const totalAnticipos = (orden as any).totalAnticipos || 0;
-    if (totalAnticipos > 0) {
-      lineas.push(`   Anticipos recibidos: -${fmt(totalAnticipos)}`);
-      const saldo = total - totalAnticipos;
-      lineas.push(`   *Saldo al recoger: ${fmt(saldo)}*`);
-    }
-  }
-
-  return lineas.length > 0
-    ? lineas.join("\n")
-    : "Presupuesto por definir (en proceso de análisis)";
-}
-
-/**
- * Calcula y formatea la fecha estimada de entrega
- * @param orden - Orden con fecha estimada
- * @returns String con fecha formateada o "Por definir"
- */
-function calcularTiempoEstimado(orden: OrdenReparacion): string {
-  if (orden.fechaEstimadaEntrega) {
-    const fecha = new Date(orden.fechaEstimadaEntrega);
-    return fecha.toLocaleDateString("es-MX", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  }
-  return "Por definir (te confirmaremos en breve)";
-}
-
-/**
- * Genera mensaje de notificación de reparación completada
- * @param orden - Orden completada
- * @returns Mensaje formateado
+ * Genera mensaje de notificación de reparación completada (equipo listo).
+ * Delega en el catálogo único.
  */
 export function generarMensajeReparacionCompletada(
   orden: OrdenReparacion | OrdenReparacionDetallada
 ): string {
-  const nombreCliente = "clienteNombre" in orden
-    ? `${orden.clienteNombre} ${orden.clienteApellido || ""}`.trim()
-    : "Cliente";
-
-  const mensaje = `
-✅ *REPARACIÓN COMPLETADA - CREDIPHONE*
-
-Hola *${nombreCliente}*,
-
-¡Excelentes noticias! Tu dispositivo está listo:
-
-📱 *Dispositivo:* ${orden.marcaDispositivo || "N/A"} ${orden.modeloDispositivo || ""}
-🆔 *Folio:* ${orden.folio}
-
-✨ *Reparación realizada:*
-${orden.diagnosticoTecnico || "Servicio completado exitosamente"}
-
-💰 *Total a pagar:* $${(((orden as any).presupuestoTotal > 0 ? (orden as any).presupuestoTotal : orden.costoTotal) || 0).toFixed(2)}
-${
-  (() => {
-    const total = ((orden as any).presupuestoTotal > 0 ? (orden as any).presupuestoTotal : orden.costoTotal) || 0;
-    const totalAnticipos = (orden as any).totalAnticipos || 0;
-    return totalAnticipos > 0
-      ? `   Anticipos: -$${totalAnticipos.toFixed(2)}\n   *Saldo: $${Math.max(0, total - totalAnticipos).toFixed(2)}*`
-      : "";
-  })()
-}
-
-🏪 *Puedes recoger tu equipo en:*
-CREDIPHONE - Durango, México
-Horario: Lunes a Sábado, 9:00 AM - 7:00 PM
-
-¡Te esperamos! 😊
-📱 CREDIPHONE
-`.trim();
-
-  return mensaje;
+  return construirMensaje("listo", datosMensajeDesdeOrden(orden));
 }
 
 /**
@@ -246,134 +91,36 @@ function obtenerEstadoLegible(
 }
 
 /**
- * Genera mensaje de "listo para entrega"
+ * Genera mensaje de "listo para entrega". Delega en el catálogo único.
+ * @param pdfUrl - si se pasa, se agrega el enlace al comprobante al final
  */
 export function generarMensajeListoEntrega(
   orden: OrdenReparacion | OrdenReparacionDetallada,
   pdfUrl?: string,
-  diasGarantia?: number
+  _diasGarantia?: number
 ): string {
-  const nombreCliente = "clienteNombre" in orden
-    ? `${orden.clienteNombre} ${orden.clienteApellido || ""}`.trim()
-    : "Cliente";
-
-  // Usar precio_total (nuevo sistema) con fallback a costo_total
-  const total = ((orden as any).presupuestoTotal > 0)
-    ? (orden as any).presupuestoTotal
-    : (orden.costoTotal || 0);
-  const totalAnticipos = (orden as any).totalAnticipos || 0;
-  const saldo = Math.max(0, total - totalAnticipos);
-
-  // Qué se reparó: partes reemplazadas o diagnóstico
-  const partesLineas: string[] = [];
-  if (Array.isArray(orden.partesReemplazadas) && orden.partesReemplazadas.length > 0) {
-    orden.partesReemplazadas.forEach((p: any) => {
-      if (p.parte) partesLineas.push(`   • ${p.parte}`);
-    });
-  } else if (orden.diagnosticoTecnico) {
-    partesLineas.push(`   ${orden.diagnosticoTecnico}`);
-  }
-
-  // La pantalla se confirma al entregar; mientras tanto se avisa según lo que diga la orden
-  const datos = { problema: orden.problemaReportado, diagnostico: orden.diagnosticoTecnico, piezas: orden.piezasCotizacion };
-  const tipo = orden.tipoPantalla ?? sugerirTipoPantalla(datos);
-  const textoGarantia = tipo
-    ? `${diasGarantiaPantalla(tipo)} días`
-    : requiereTipoPantalla(datos)
-      ? "90 días (30 días si la pantalla es Incell)"
-      : `${diasGarantia ?? 90} días`;
-
-  return [
-    `📦 *¡Tu equipo está listo! — CREDIPHONE*`,
-    ``,
-    `Hola *${nombreCliente}*,`,
-    ``,
-    `Tu *${orden.marcaDispositivo || ""} ${orden.modeloDispositivo || ""}* ya está reparado y listo para recoger.`,
-    `🆔 Folio: ${orden.folio}`,
-    ``,
-    partesLineas.length > 0 ? `🔧 *Se realizó:*\n${partesLineas.join("\n")}` : null,
-    partesLineas.length > 0 ? `` : null,
-    total > 0 ? (
-      saldo > 0
-        ? `💰 *Total del servicio:* $${total.toFixed(2)}\n   Anticipos pagados: -$${totalAnticipos.toFixed(2)}\n   *Saldo a pagar: $${saldo.toFixed(2)}*`
-        : `✅ *Servicio totalmente pagado.* ¡Gracias!`
-    ) : null,
-    total > 0 ? `` : null,
-    `🛡️ *Garantía:* ${textoGarantia} sobre la reparación realizada.`,
-    ``,
-    `🏪 *Horario de atención:*`,
-    `Lunes a Sábado · 9:00 AM – 7:00 PM`,
-    ``,
-    `⚠️ Tienes 30 días para recoger tu equipo antes de que apliquen cargos de almacenaje.`,
-    pdfUrl ? `\n📄 Comprobante: ${pdfUrl}` : null,
-    ``,
-    `¡Te esperamos! 📱 CREDIPHONE`,
-  ].filter((l) => l !== null).join("\n");
+  const mensaje = construirMensaje("listo", datosMensajeDesdeOrden(orden));
+  return pdfUrl ? `${mensaje}\n\n📄 Comprobante: ${pdfUrl}` : mensaje;
 }
 
 /**
- * Genera mensaje cuando el dispositivo no es reparable
+ * Genera mensaje cuando el dispositivo no es reparable. Delega en el catálogo único.
  */
 export function generarMensajeNoReparable(
   orden: OrdenReparacion | OrdenReparacionDetallada
 ): string {
-  const nombreCliente = "clienteNombre" in orden
-    ? `${orden.clienteNombre} ${orden.clienteApellido || ""}`.trim()
-    : "Cliente";
-
-  return `
-⚠️ *DISPOSITIVO NO REPARABLE - CREDIPHONE*
-
-Hola *${nombreCliente}*,
-
-Lamentamos informarte que después de una evaluación exhaustiva, tu dispositivo no puede ser reparado:
-
-📱 *Dispositivo:* ${orden.marcaDispositivo || "N/A"} ${orden.modeloDispositivo || ""}
-🆔 *Folio:* ${orden.folio}
-
-🔍 *Diagnóstico:*
-${orden.diagnosticoTecnico || "El dispositivo presenta daños que impiden su reparación."}
-
-${orden.notasTecnico ? `📝 *Notas del técnico:*\n${orden.notasTecnico}\n` : ""}
-🏪 *Puedes pasar a recoger tu equipo en:*
-CREDIPHONE - Durango, México
-Horario: Lunes a Sábado, 9:00 AM - 7:00 PM
-
-Si tienes dudas, no dudes en contactarnos.
-📱 CREDIPHONE
-`.trim();
+  return construirMensaje("no_reparable", datosMensajeDesdeOrden(orden));
 }
 
 /**
- * Genera mensaje de cancelación de orden
+ * Genera mensaje de cancelación de orden. Delega en el catálogo único.
+ * @param motivo - se agrega como nota del taller
  */
 export function generarMensajeCancelacion(
   orden: OrdenReparacion | OrdenReparacionDetallada,
   motivo?: string
 ): string {
-  const nombreCliente = "clienteNombre" in orden
-    ? `${orden.clienteNombre} ${orden.clienteApellido || ""}`.trim()
-    : "Cliente";
-
-  return `
-❌ *ORDEN CANCELADA - CREDIPHONE*
-
-Hola *${nombreCliente}*,
-
-Te informamos que tu orden de reparación ha sido cancelada:
-
-📱 *Dispositivo:* ${orden.marcaDispositivo || "N/A"} ${orden.modeloDispositivo || ""}
-🆔 *Folio:* ${orden.folio}
-
-${motivo ? `📝 *Motivo:* ${motivo}` : ""}
-
-🏪 *Si dejaste tu equipo con nosotros, puedes recogerlo en:*
-CREDIPHONE - Durango, México
-Horario: Lunes a Sábado, 9:00 AM - 7:00 PM
-
-Si tienes dudas o deseas reprogramar, contáctanos.
-📱 CREDIPHONE
-`.trim();
+  return construirMensaje("cancelado", datosMensajeDesdeOrden(orden, { nota: motivo }));
 }
 
 /**
@@ -520,7 +267,7 @@ Tu dispositivo ya está listo y queremos hacerte una oferta especial:
 ✂️ Ahorras: $${descuento.toFixed(2)}
 
 🏪 Pásate a recoger tu equipo:
-CREDIPHONE - Horario: Lun-Sáb 9:00 AM - 7:00 PM
+CREDIPHONE - Horario: Lun-Sáb 9:00 AM - 9:00 PM
 
 ¿Tienes dudas? ¡Con gusto te atendemos!
 📱 CREDIPHONE
@@ -528,40 +275,14 @@ CREDIPHONE - Horario: Lun-Sáb 9:00 AM - 7:00 PM
 }
 
 /**
- * Mensaje de aviso de cobro por almacenaje (después de 30 días sin recoger)
+ * Mensaje formal de plazo vencido (30 días sin recoger). Delega en el catálogo único.
+ * No muestra monto de cargo: el cobro de almacenaje espera la validación del abogado.
  */
 export function generarMensajeAvisoAlmacenaje(
   orden: OrdenReparacion | OrdenReparacionDetallada,
   diasTranscurridos: number
 ): string {
-  const nombreCliente = "clienteNombre" in orden
-    ? `${orden.clienteNombre} ${orden.clienteApellido || ""}`.trim()
-    : "Cliente";
-
-  const total = totalACobrar(orden as any);
-  const totalAnticipos = (orden as any).totalAnticipos || 0;
-  const saldo = total - totalAnticipos;
-
-  return `
-⚠️ *AVISO IMPORTANTE - CREDIPHONE*
-
-Hola *${nombreCliente}*, esperamos que estés bien.
-
-Queremos recordarte que tu dispositivo lleva *${diasTranscurridos} días* listo para ser recogido en nuestras instalaciones:
-
-📱 *Dispositivo:* ${orden.marcaDispositivo} ${orden.modeloDispositivo}
-🆔 *Folio:* ${orden.folio}
-${saldo > 0 ? `💰 *Saldo pendiente:* $${saldo.toFixed(2)}` : `✅ Sin saldo pendiente`}
-
-De conformidad con nuestros términos de servicio, a partir de 30 días sin recolección del equipo, se aplicará un *cargo por almacenaje*. Queremos evitarte ese cargo adicional.
-
-Por favor pásate a recoger tu equipo a la brevedad posible o contáctanos para coordinar.
-
-🏪 CREDIPHONE - Horario: Lun-Sáb 9:00 AM - 7:00 PM
-
-¡Quedamos a tus órdenes!
-📱 CREDIPHONE
-`.trim();
+  return construirMensaje("listo_30", datosMensajeDesdeOrden(orden, { diasEnEstado: diasTranscurridos }));
 }
 
 type TipoPromocion = "accesorio" | "combo" | "celular";
@@ -614,7 +335,7 @@ Hola *${nombreCliente}*, esperamos que tu dispositivo esté funcionando de marav
 
 ${cuerpo}
 
-🏪 CREDIPHONE - Horario: Lun-Sáb 9:00 AM - 7:00 PM
+🏪 CREDIPHONE - Horario: Lun-Sáb 9:00 AM - 9:00 PM
 
 Si prefieres no recibir este tipo de mensajes, solo haznos saber y con gusto actualizamos tus preferencias. 😊
 

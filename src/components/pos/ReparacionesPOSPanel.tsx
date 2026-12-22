@@ -9,6 +9,7 @@ import { OrdenDrawer } from "@/components/reparaciones/drawer/OrdenDrawer";
 import { mostrarComprobante } from "@/lib/print/mostrar-comprobante";
 import { SelectorTipoPantalla } from "@/components/reparaciones/SelectorTipoPantalla";
 import { diasGarantia, etiquetaPantalla, requiereTipoPantalla, sugerirTipoPantalla, type TipoPantalla } from "@/lib/reparaciones/garantia";
+import { ofrecerMensajeEstado } from "@/lib/reparaciones/mensaje-estado";
 
 interface OrdenListaCobro {
   ordenId: string;
@@ -673,6 +674,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
             ? "✅ Saldo cobrado. Orden marcada como entregada."
             : "⚠️ Saldo cobrado, pero la orden NO quedó como entregada. Revísala en Reparaciones."
       );
+      if (seEntregaAlCobrar && data.data?.entregado) ofrecerMensajeEstado(orden, "entregado");
       setShowModalCobroSaldo(false);
       setOrden(null);
       setTotalAnticipos(0);
@@ -722,6 +724,7 @@ export function ReparacionesPOSPanel({ onCobroCompleto, onCountChange }: Reparac
         metodoPago: "efectivo",
         garantiaDias: diasGarantia(tipoPantalla || null),
       });
+      ofrecerMensajeEstado(orden, "entregado");
       setMensajeExito("✅ Equipo entregado exitosamente.");
       setOrden(null);
       setTotalAnticipos(0);

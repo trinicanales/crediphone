@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { EnvioPresupuesto } from "./EnvioPresupuesto";
+import { ofrecerMensajeEstado } from "@/lib/reparaciones/mensaje-estado";
 import { ChecklistAperturaPanel } from "./ChecklistAperturaPanel";
 import { Zap, CheckCircle, Plus, Search, Loader2 } from "lucide-react";
 import type { ParteReemplazada, OrdenReparacionDetallada, Producto } from "@/types";
@@ -417,8 +418,13 @@ export function ModalDiagnostico({
         } else {
           // Si no requiere aprobación, cerrar normalmente
           alert(
-            `✓ Diagnóstico actualizado exitosamente!\nEstado: ${nuevoEstado}\nCosto total: $${costoTotal.toFixed(2)}`
+            `✓ Diagnóstico actualizado exitosamente!\nEstado: ${nuevoEstado}\nCosto total: ${costoTotal.toFixed(2)}`
           );
+          // La orden pasó sola a "aprobado": antes no se avisaba al cliente. Se ofrece el mensaje con la orden fresca.
+          void fetch(`/api/reparaciones/${ordenId}`)
+            .then((r) => r.json())
+            .then((d) => { if (d?.success && d.data) ofrecerMensajeEstado(d.data, "aprobado"); })
+            .catch(() => { /* sin mensaje, el diagnóstico ya quedó guardado */ });
           onSuccess();
           onClose();
           resetForm();

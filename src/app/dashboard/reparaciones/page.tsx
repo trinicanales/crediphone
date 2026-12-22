@@ -371,7 +371,8 @@ export default function ReparacionesPage() {
         tipo: "reparacion_estado",
         payload: { id: orden.id, estado: nuevoEstado },
       });
-      return true;
+      // Sin internet el cambio solo quedó en cola: no se ofrece el mensaje al cliente todavía
+      return undefined;
     }
     try {
       const res = await fetch(`/api/reparaciones/${orden.id}`, {

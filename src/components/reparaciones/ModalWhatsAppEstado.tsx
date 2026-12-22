@@ -4,60 +4,16 @@
  * FASE 56: Modal de confirmación de WhatsApp al cambiar estado.
  * Muestra preview del mensaje que se enviará al cliente y permite
  * enviarlo o saltarlo. El estado ya cambió en BD — esto es notificación opcional.
+ * El texto sale del catálogo único (lib/reparaciones/plantillas-whatsapp.ts). Antes de armarlo se trae la
+ * orden fresca y la configuración del negocio, y al enviar se deja constancia (recordatorios_enviados).
  */
 
 import { useState, useEffect } from "react";
 import { Send, SkipForward, Phone, MessageCircle } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import type { EstadoOrdenReparacion, OrdenReparacionDetallada } from "@/types";
-
-// ─── Plantillas de mensaje por estado ────────────────────────────────────────
-
-function generarMensaje(
-  orden: OrdenReparacionDetallada,
-  nuevoEstado: EstadoOrdenReparacion,
-  notas?: string
-): string | null {
-  const nombre = orden.clienteNombre;
-  const equipo = `${orden.marcaDispositivo} ${orden.modeloDispositivo}`.trim();
-  const folio = orden.folio;
-  const nota = notas ? `\n\n📝 Nota: ${notas}` : "";
-  // Seguimiento público (pide los últimos 4 dígitos del teléfono): ahí el cliente aprueba el presupuesto y ve el avance
-  const enlace = typeof window !== "undefined" ? `\n\n🔎 Sigue tu equipo aquí: ${window.location.origin}/reparacion/${folio}` : "";
-
-  switch (nuevoEstado) {
-    case "diagnostico":
-      return `Hola ${nombre} 👋\n\nHemos comenzado el *diagnóstico* de tu ${equipo} (${folio}).\n\nTe avisaremos en cuanto tengamos el resultado.${nota}`;
-
-    case "presupuesto":
-      return `Hola ${nombre} 👋\n\nEl diagnóstico de tu ${equipo} está listo. Te enviamos el *presupuesto* para tu revisión y aprobación (${folio}).\n\nPor favor confírmanos si deseas proceder con la reparación.${nota}${enlace}`;
-
-    case "aprobado":
-      return `Hola ${nombre} ✅\n\nHemos registrado tu *aprobación* del presupuesto para tu ${equipo} (${folio}).\n\nProcedremos con la reparación a la brevedad.${nota}`;
-
-    case "esperando_piezas":
-      return `Hola ${nombre} ⏳\n\nTu ${equipo} está *en espera de piezas* (${folio}).\n\nTe notificaremos cuando lleguen y podamos continuar la reparación.${nota}`;
-
-    case "en_reparacion":
-      return `Hola ${nombre} 🔧\n\nTu ${equipo} está *en reparación* en este momento (${folio}).\n\nTe avisaremos cuando esté listo.${nota}${enlace}`;
-
-    case "completado":
-    case "listo_entrega":
-      return `Hola ${nombre} ✨\n\nTu ${equipo} ya está *listo para entrega* (${folio}).\n\nPuedes pasar a recogerlo en el horario de atención. 🙌${nota}`;
-
-    case "entregado":
-      return `Hola ${nombre} 🎉\n\n¡Tu ${equipo} ha sido *entregado* exitosamente (${folio})!\n\nGracias por confiar en nosotros. Si tienes alguna duda, con gusto te ayudamos.${nota}`;
-
-    case "no_reparable":
-      return `Hola ${nombre} 😔\n\nLamentamos informarte que tu ${equipo} *no pudo ser reparado* (${folio}).\n\nPuedes pasar a recoger tu equipo. Te explicamos los detalles.${nota}`;
-
-    case "cancelado":
-      return `Hola ${nombre}\n\nTu orden de servicio para el ${equipo} (${folio}) ha sido *cancelada*.\n\nPuedes pasar a recoger tu equipo. Disculpa los inconvenientes.${nota}`;
-
-    default:
-      return null;
-  }
-}
+import { construirMensaje, plantillaParaCambio, type DatosMensaje } from "@/lib/reparaciones/plantillas-whatsapp";
+import { datosMensajeDesdeOrden } from "@/lib/reparaciones/datos-mensaje";
 
 // ─── Componente ───────────────────────────────────────────────────────────────
 
@@ -92,8 +48,37 @@ export function ModalWhatsAppEstado({
 }: ModalWhatsAppEstadoProps) {
   const [mensajeEditado, setMensajeEditado] = useState<string>("");
   const [iniciado, setIniciado] = useState(false);
+  const [ordenFresca, setOrdenFresca] = useState<OrdenReparacionDetallada | null>(null);
+  const [negocio, setNegocio] = useState<Partial<DatosMensaje["negocio"]>>({});
 
-  const mensajeBase = generarMensaje(orden, nuevoEstado, notas) ?? "";
+  const clave = plantillaParaCambio(nuevoEstado);
+  const ordenBase = ordenFresca ?? orden;
+  const mensajeBase = clave
+    ? construirMensaje(clave, datosMensajeDesdeOrden(ordenBase, { nota: notas, negocio }))
+    : "";
+
+  // La orden que llega es la de ANTES del cambio (lista): se trae la fresca (anticipos, saldo, fechas)
+  // y la configuración real del negocio. Si algo falla, se usa lo que ya se tenía.
+  useEffect(() => {
+    if (!isOpen) return;
+    let activo = true;
+    fetch(`/api/reparaciones/${orden.id}`)
+      .then((r) => r.json())
+      .then((d) => { if (activo && d?.success && d.data) setOrdenFresca(d.data as OrdenReparacionDetallada); })
+      .catch(() => { /* se usa la orden que ya se tenía */ });
+    fetch("/api/configuracion")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!activo || !d?.success || !d.data) return;
+        setNegocio({
+          nombre: d.data.nombreEmpresa || undefined,
+          direccion: d.data.direccionEmpresa || undefined,
+          telefono: d.data.telefonoEmpresa || undefined,
+        });
+      })
+      .catch(() => { /* se usan los datos por defecto */ });
+    return () => { activo = false; };
+  }, [isOpen, orden.id]);
 
   // Si se abre el modal para un estado sin plantilla de WA, cerrar automáticamente.
   // Se hace en useEffect (nunca durante render) para no violar las reglas de React.
@@ -109,6 +94,7 @@ export function ModalWhatsAppEstado({
       /* eslint-disable react-hooks/set-state-in-effect */
       setIniciado(false);
       setMensajeEditado("");
+      setOrdenFresca(null);
       /* eslint-enable react-hooks/set-state-in-effect */
     }
   }, [isOpen]);
@@ -123,9 +109,17 @@ export function ModalWhatsAppEstado({
   }
 
   function handleEnviar() {
-    const tel = orden.clienteTelefono.replace(/\D/g, "");
+    const tel = (ordenBase.clienteTelefono || orden.clienteTelefono).replace(/\D/g, "");
     const numero = tel.startsWith("52") ? tel : `52${tel}`;
     const texto = encodeURIComponent(mensajeFinal || mensajeBase);
+    // Constancia del aviso (modo enlace: se sabe que se abrió WhatsApp, no que se envió). No bloquea el envío.
+    if (clave) {
+      void fetch(`/api/reparaciones/${orden.id}/mensaje-enviado`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plantilla: clave }),
+      }).catch(() => { /* sin constancia, pero el mensaje sale igual */ });
+    }
     window.open(`https://wa.me/${numero}?text=${texto}`, "_blank");
     onClose();
   }
@@ -190,7 +184,7 @@ export function ModalWhatsAppEstado({
 
           {iniciado ? (
             <textarea
-              rows={7}
+              rows={12}
               value={mensajeEditado}
               onChange={(e) => setMensajeEditado(e.target.value)}
               className="w-full px-3 py-2.5 rounded-xl text-sm resize-none leading-relaxed"

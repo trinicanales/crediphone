@@ -242,7 +242,7 @@ export function OrdenCard({
       return;
     }
     const result = await onCambiarEstado(orden, nuevoEstado, extra);
-    // result === undefined: el padre abrió un modal de confirmación (ej. no reparable); ese modal ofrece el mensaje al confirmar.
+    // result === undefined: el padre abrió un modal de confirmación (ej. no reparable) o el cambio quedó en cola sin internet; no se ofrece mensaje aquí.
     // Solo se ofrece aquí cuando el cambio ya quedó guardado (true).
     if (result === true) {
       ofrecerMensajeEstado(orden, nuevoEstado);

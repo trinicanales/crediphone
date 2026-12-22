@@ -11,6 +11,7 @@ import { mostrarComprobante } from "@/lib/print/mostrar-comprobante";
 import { SelectorTipoPantalla } from "@/components/reparaciones/SelectorTipoPantalla";
 import { diasGarantia, etiquetaPantalla, requiereTipoPantalla, sugerirTipoPantalla, type TipoPantalla } from "@/lib/reparaciones/garantia";
 import { totalACobrar } from "@/lib/reparaciones/saldo";
+import { ofrecerMensajeEstado } from "@/lib/reparaciones/mensaje-estado";
 import {
   DollarSign, CheckCircle2, Clock, RotateCcw,
   Banknote, ArrowUpRight, AlertTriangle, Package,
@@ -97,6 +98,8 @@ function ModalCobrarEntregar({
         metodoPago,
         garantiaDias: diasGarantia(tipoPantalla || null),
       });
+      // Aviso de entrega al cliente (antes la plantilla "entregado" existía pero nadie la ofrecía)
+      ofrecerMensajeEstado(orden, "entregado");
       onSuccess();
       onClose();
     } catch (e) {
