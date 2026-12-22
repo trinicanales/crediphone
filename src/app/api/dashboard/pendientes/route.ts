@@ -17,6 +17,8 @@ interface Renglon {
   detalle: string;
   href: string;
   accion: string;
+  /** Si viene, al tocar el renglón se abre la ficha de seguimiento de esa orden. */
+  ficha?: { dias: number };
 }
 
 interface Grupo {
@@ -96,6 +98,7 @@ export async function GET() {
               detalle: `${f.d} días en tienda · ${f.diasAviso === null ? "nunca se le ha avisado" : `último aviso hace ${f.diasAviso} días`}`,
               href: linkOrden(f.o.id),
               accion: "Avisar al cliente",
+              ficha: { dias: f.d },
             })),
           });
         }
@@ -132,6 +135,7 @@ export async function GET() {
               detalle: `Presupuesto enviado hace ${f.d} días`,
               href: linkOrden(f.o.id),
               accion: "Reenviar o llamar",
+              ficha: { dias: f.d },
             })),
           });
         }

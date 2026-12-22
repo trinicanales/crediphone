@@ -44,3 +44,33 @@ export async function POST(
     return NextResponse.json({ success: false, error: "Error interno" }, { status: 500 });
   }
 }
+
+/**
+ * GET /api/reparaciones/[id]/mensaje-enviado
+ * Historial de avisos al cliente (más reciente primero) para la ficha de seguimiento.
+ */
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { userId, distribuidorId, isSuperAdmin } = await getAuthContext();
+    if (!userId) return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 });
+    const { id } = await params;
+    const supabase = createAdminClient();
+    let q = supabase.from("ordenes_reparacion").select("id").eq("id", id);
+    if (!isSuperAdmin && distribuidorId) q = q.eq("distribuidor_id", distribuidorId);
+    const { data: orden } = await q.maybeSingle();
+    if (!orden) return NextResponse.json({ success: false, error: "Orden no encontrada" }, { status: 404 });
+    const { data, error } = await supabase
+      .from("recordatorios_enviados")
+      .select("id, tipo, canal, resultado, enviado_en, notas")
+      .eq("orden_id", orden.id)
+      .order("enviado_en", { ascending: false })
+      .limit(10);
+    if (error) throw error;
+    return NextResponse.json({ success: true, data: data ?? [] });
+  } catch {
+    return NextResponse.json({ success: false, error: "Error interno" }, { status: 500 });
+  }
+}

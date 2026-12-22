@@ -25,6 +25,8 @@ import { CentroMensajesPanel } from "@/components/reparaciones/mensajeria/Centro
 import { BitacoraTiempoPanel } from "@/components/reparaciones/BitacoraTiempoPanel";
 import { Card } from "@/components/ui/Card";
 import type { OrdenReparacionDetallada, ReparacionDiagnostico, CondicionesFuncionamiento, EstadoFisicoDispositivo } from "@/types";
+import { construirMensaje, plantillaSeguimiento } from "@/lib/reparaciones/plantillas-whatsapp";
+import { datosMensajeDesdeOrden } from "@/lib/reparaciones/datos-mensaje";
 import { generarMensajePromocion, generarMensajePresupuesto, generarMensajeSeguimiento, generarLinkWhatsApp } from "@/lib/whatsapp-reparaciones";
 import { ofrecerMensajeEstado } from "@/lib/reparaciones/mensaje-estado";
 import { ModalAgregarAnticipo } from "@/components/reparaciones/anticipos/ModalAgregarAnticipo";
@@ -4159,9 +4161,14 @@ export function OrdenDrawer({ ordenId, onClose, onRefresh, defaultTab = "resumen
               </div>
             </div>
             <a
-              href={encodeURI(
-                `https://wa.me/52${orden.clienteTelefono.replace(/\D/g, "")}?text=Hola ${orden.clienteNombre || "cliente"} 👋 Tu equipo ${orden.marcaDispositivo} ${orden.modeloDispositivo} ya está listo para recoger. Folio: ${orden.folio}. ¡Te esperamos hoy! 📱`
-              )}
+              href={(() => {
+                // Mismo catálogo que el stepper y la ficha: el texto cambia según los días que lleva listo
+                const desde = orden.fechaCompletado ? new Date(orden.fechaCompletado) : new Date(orden.fechaRecepcion);
+                const diasListo = Math.max(0, Math.floor((Date.now() - desde.getTime()) / 86_400_000));
+                const clave = plantillaSeguimiento("listo_entrega", diasListo) ?? "listo";
+                const texto = construirMensaje(clave, datosMensajeDesdeOrden(orden, { diasEnEstado: diasListo }));
+                return `https://wa.me/52${orden.clienteTelefono.replace(/\D/g, "")}?text=${encodeURIComponent(texto)}`;
+              })()}
               target="_blank"
               rel="noreferrer"
               className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold"

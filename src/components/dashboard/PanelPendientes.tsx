@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { ListChecks, ChevronRight } from "lucide-react";
+import { FichaSeguimiento } from "./FichaSeguimiento";
 
 interface Renglon {
   id: string;
@@ -10,6 +11,7 @@ interface Renglon {
   detalle: string;
   href: string;
   accion: string;
+  ficha?: { dias: number };
 }
 
 interface Grupo {
@@ -27,21 +29,17 @@ const COLORES = {
   info: { fondo: "var(--color-info-bg)", borde: "var(--color-info)", texto: "var(--color-info-text)" },
 } as const;
 
-function FilaPendiente({ renglon, urgencia }: { renglon: Renglon; urgencia: Grupo["urgencia"] }) {
+function FilaPendiente({ renglon, urgencia, onAbrirFicha }: { renglon: Renglon; urgencia: Grupo["urgencia"]; onAbrirFicha: (r: Renglon) => void }) {
   const [hover, setHover] = useState(false);
   const c = COLORES[urgencia];
-  return (
-    <Link
-      href={renglon.href}
-      className="flex items-center justify-between gap-3 rounded-lg px-3 py-2"
-      style={{
-        background: hover ? "var(--color-bg-elevated)" : "var(--color-bg-surface)",
-        border: "1px solid var(--color-border)",
-        transition: "background var(--duration-normal) var(--ease-smooth)",
-      }}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-    >
+  const claseFila = "flex items-center justify-between gap-3 rounded-lg px-3 py-2 w-full text-left";
+  const estiloFila = {
+    background: hover ? "var(--color-bg-elevated)" : "var(--color-bg-surface)",
+    border: "1px solid var(--color-border)",
+    transition: "background var(--duration-normal) var(--ease-smooth)",
+  };
+  const contenido = (
+    <>
       <div className="min-w-0">
         <p className="text-sm font-semibold truncate font-mono" style={{ color: "var(--color-text-primary)" }}>
           {renglon.titulo}
@@ -57,11 +55,26 @@ function FilaPendiente({ renglon, urgencia }: { renglon: Renglon; urgencia: Grup
         {renglon.accion}
         <ChevronRight className="w-3 h-3" />
       </span>
+    </>
+  );
+  // Los renglones con ficha abren el resumen del cliente; los demás llevan directo a su pantalla
+  if (renglon.ficha) {
+    return (
+      <button type="button" className={claseFila} style={estiloFila} onClick={() => onAbrirFicha(renglon)}
+        onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+        {contenido}
+      </button>
+    );
+  }
+  return (
+    <Link href={renglon.href} className={claseFila} style={estiloFila}
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      {contenido}
     </Link>
   );
 }
 
-function BloqueGrupo({ grupo }: { grupo: Grupo }) {
+function BloqueGrupo({ grupo, onAbrirFicha }: { grupo: Grupo; onAbrirFicha: (r: Renglon) => void }) {
   const c = COLORES[grupo.urgencia];
   return (
     <div className="space-y-2">
@@ -85,7 +98,7 @@ function BloqueGrupo({ grupo }: { grupo: Grupo }) {
       </div>
       <div className="space-y-1.5">
         {grupo.renglones.map((r) => (
-          <FilaPendiente key={r.id} renglon={r} urgencia={grupo.urgencia} />
+          <FilaPendiente key={r.id} renglon={r} urgencia={grupo.urgencia} onAbrirFicha={onAbrirFicha} />
         ))}
         {grupo.total > grupo.renglones.length && (
           <p className="text-xs px-1" style={{ color: "var(--color-text-muted)" }}>
@@ -104,6 +117,7 @@ function BloqueGrupo({ grupo }: { grupo: Grupo }) {
 export function PanelPendientes() {
   const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [total, setTotal] = useState(0);
+  const [fichaAbierta, setFichaAbierta] = useState<{ ordenId: string; dias: number } | null>(null);
 
   const cargar = useCallback(async () => {
     try {
@@ -153,8 +167,16 @@ export function PanelPendientes() {
         </span>
       </div>
       {grupos.map((g) => (
-        <BloqueGrupo key={g.id} grupo={g} />
+        <BloqueGrupo key={g.id} grupo={g} onAbrirFicha={(r) => r.ficha && setFichaAbierta({ ordenId: r.id, dias: r.ficha.dias })} />
       ))}
+      {fichaAbierta && (
+        <FichaSeguimiento
+          ordenId={fichaAbierta.ordenId}
+          dias={fichaAbierta.dias}
+          onClose={() => setFichaAbierta(null)}
+          onAvisado={() => void cargar()}
+        />
+      )}
     </section>
   );
 }
